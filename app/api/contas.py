@@ -284,6 +284,54 @@ async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db
     }
 
 
+@router.post("/agua/anexar-pdf", response_model=esquemas.Conta)
+async def anexar_pdf_agua(
+    referencia: str = Form(...),
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Anexa o PDF da CORSAN a uma conta de água que já foi lançada sem ele.
+
+    Ex.: as contas importadas da planilha (têm os valores e as cobranças, mas não o PDF).
+    Não mexe em valores nem em cobranças. "referencia" é o mês da cobrança (a fatura de
+    novembro entra na cobrança de dezembro); o PDF precisa ser dessa fatura.
+    """
+    referencia, mensagem = ler_referencia(referencia)
+    if mensagem:
+        erro(mensagem)
+    conta = (db.query(Conta)
+             .filter(Conta.tipo == "agua", Conta.apartamento_id.is_(None), Conta.referencia == referencia)
+             .first())
+    if conta is None:
+        erro(f"A conta de água da cobrança de {referencia[5:]}/{referencia[:4]} ainda não foi lançada.", 404)
+    if conta.arquivo:
+        erro(f"A conta de água da cobrança de {referencia[5:]}/{referencia[:4]} já tem o PDF.", 409)
+
+    conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
+    if len(conteudo) > TAMANHO_MAXIMO_PDF:
+        erro("O PDF é grande demais (máximo de 10 MB).")
+    if not conteudo.startswith(b"%PDF-"):
+        erro("O arquivo precisa ser um PDF.")
+    texto, mensagem = extrair_texto(conteudo, layout=True)
+    if mensagem:
+        erro(f"Não deu para ler a conta: {mensagem}.")
+    lido = ler_conta_de_agua(texto)
+    if lido["referencia"] and mes_seguinte(lido["referencia"]) != referencia:
+        fatura = lido["referencia"]
+        erro(f"O PDF é da fatura de {fatura[5:]}/{fatura[:4]}, que entra na cobrança de "
+             f"{mes_seguinte(fatura)[5:]}/{mes_seguinte(fatura)[:4]}, e não na de {referencia[5:]}/{referencia[:4]}.")
+
+    PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
+    nome = f"{uuid.uuid4().hex}.pdf"
+    (PASTA_CONTAS / nome).write_bytes(conteudo)
+    conta.arquivo = nome
+    conta.nome_original = (arquivo.filename or "")[:200] or None
+    if conta.vencimento is None and lido["vencimento"]:
+        conta.vencimento = lido["vencimento"]
+    db.commit()
+    return em_resposta(conta)
+
+
 @router.post("/luz-automatica", response_model=esquemas.LuzAutomatica, status_code=201)
 async def luz_automatica(
     referencia: str = Form(...),

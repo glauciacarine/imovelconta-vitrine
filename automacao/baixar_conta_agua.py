@@ -84,6 +84,8 @@ def lancar_no_imovelconta(site, arquivo: Path, mes: str) -> None:
         print(f"  ! {aviso}")
     if fatura != mes:
         print(f"  ! Atenção: o PDF é da fatura de {mes_por_extenso(fatura)}, e não de {mes_por_extenso(mes)}.")
+    if anexar_se_ja_lancada(site, arquivo, referencia):
+        return
     if leitura.get("total") is None or leitura.get("taxa") is None:
         print("  ✗ Faltou ler o total ou a taxa: lance esta conta pela tela Contas do mês.")
         return
@@ -97,9 +99,29 @@ def lancar_no_imovelconta(site, arquivo: Path, mes: str) -> None:
         print(f"  ✓ Conta de água lançada na cobrança de {mes_por_extenso(referencia)}")
     except RuntimeError as falha:
         if "já foi lançada" in str(falha):
-            print(f"  A conta de água de {mes_por_extenso(referencia)} já estava lançada no ImovelConta.")
+            anexar_se_ja_lancada(site, arquivo, referencia)
         else:
             print(f"  ✗ Não consegui lançar: {falha}")
+
+
+def anexar_se_ja_lancada(site, arquivo: Path, referencia: str) -> bool:
+    """Se a conta de água desta cobrança já está no ImovelConta (ex.: veio da planilha), manda só o PDF.
+
+    Devolve True se a conta já estava lançada (com o PDF anexado agora ou antes).
+    """
+    try:
+        site.anexar_pdf_agua(arquivo, referencia)
+        print(f"  ✓ A conta de {mes_por_extenso(referencia)} já estava lançada: anexei o PDF a ela "
+              "(valores e cobranças não mudaram)")
+        return True
+    except RuntimeError as falha:
+        if "já tem o PDF" in str(falha):
+            print(f"  A conta de água de {mes_por_extenso(referencia)} já estava lançada no ImovelConta, com o PDF.")
+            return True
+        if "ainda não foi lançada" in str(falha):
+            return False  # segue para lançar
+        print(f"  ✗ Não consegui anexar o PDF: {falha}")
+        return True
 
 
 def mes_no_pdf(conteudo: bytes, mes: str) -> bool | None:
@@ -317,6 +339,15 @@ def main() -> None:
         raise SystemExit("Falta o config.ini. Copie o config.exemplo.ini para config.ini e preencha.")
     config = configparser.ConfigParser(interpolation=None)
     config.read(arquivo_config, encoding="utf-8")
+    if not agua_do_mes(config, mes, enviar=args.enviar):
+        sys.exit(1)
+
+
+def agua_do_mes(config, mes: str, enviar: bool = True, site=None) -> bool:
+    """Baixa a conta de água do mês, lê a situação na CORSAN e (com enviar) lança no ImovelConta.
+
+    Usado pelo baixar_conta_agua.py e pelo menu. Devolve False se não conseguiu ler a situação.
+    """
     pasta_luz = Path(config.get("geral", "pasta", fallback=str(PASTA_SCRIPT / "contas")))
     pasta = Path(config.get("corsan", "pasta", fallback=str(pasta_luz.parent / "contasCORSAN")))
     destino = pasta / f"Agua - {mes}.pdf"  # direto na pasta, sem subpasta do mês
@@ -360,8 +391,8 @@ def main() -> None:
         aviso = "  (atenção: não achei o mês no PDF; confira)" if mes_no_pdf(conteudo, mes) is False else ""
         print(f"  ✓ PDF salvo em {destino}{aviso}")
 
-    if args.enviar and (destino.exists() or situacao):
-        site = conectar(config)
+    if enviar and (destino.exists() or situacao):
+        site = site or conectar(config)
         if destino.exists():
             lancar_no_imovelconta(site, destino, mes)
         if situacao:
@@ -369,8 +400,7 @@ def main() -> None:
                 "tipo": "agua", "referencia": mes, "situacao": situacao["situacao"],
                 "vencimento": situacao["vencimento"], "paga_em": None,
             }], site=site)
-    if situacao is None:
-        sys.exit(1)
+    return situacao is not None
 
 
 if __name__ == "__main__":

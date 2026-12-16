@@ -30,7 +30,7 @@ um painel próprio, sem expor os dados dos outros.
 - **Histórico** por apartamento, por mês ou por morador(a), com planilha para Excel e versão para imprimir.
 - **Histórico de contas** em três abas: cobranças do mês e internet, **contas de luz** (valor, vencimento, situação na distribuidora e PDF) e **contas de água** do prédio. Filtros por mês, apartamento e morador(a); quem trocou de apartamento aparece com as contas dos dois. Apartamento vazio, de uso próprio e condomínio ficam "fora da soma", sem virar pendência.
 - **Apartamentos**, com um menu próprio em quatro partes: **Dados** (com a área somada dos cômodos), **Valores** (com o **histórico do aluguel**, o mês em que cada valor passa a valer e o aviso do próximo reajuste), **Medidas** (m², 3 casas decimais) e **Itens emprestados** por categoria. A instalação de luz guarda também o **número antigo**, para as contas de antes da troca.
-- **Moradores(as):** responsável, mudança (datas e leituras do relógio de luz), **Moradores antigos** e **acerto de saída**: mês de 30 dias, aluguel, condomínio e IPTU pagos adiantado (volta a parte dos dias não morados), água remanescente, internet pelos dias morados, luz pela **regra de 3 calculada na tela enquanto se digita**, pintura, limpeza e descontos; saldo arredondado para o real mais próximo; imprime ou salva em PDF.
+- **Moradores(as):** responsável, mudança (datas e leituras do relógio de luz), **Moradores antigos** e **acerto de saída**: mês de 30 dias, aluguel, condomínio e IPTU pagos adiantado (volta a parte dos dias não morados), água remanescente **sugerida pela última conta de água** (÷ 30 × dias morados, editável), luz pela **regra de 3 calculada na tela enquanto se digita**, pintura, limpeza e descontos; saldo arredondado para o real mais próximo; a administração escolhe se o acerto **aparece para o(a) morador(a)** ou fica só para ela; imprime ou salva em PDF.
 - **Importação do histórico** de cada morador(a) a partir de arquivos Word em formatos diferentes (tabela e texto antigo), com modo de teste, sem duplicar nada ao rodar de novo.
 - Avisos (mural), redes Wi-Fi, prédio, administradores, "ver como o(a) morador(a) vê".
 
@@ -84,11 +84,11 @@ flowchart LR
 - **Front-end:** Angular 22 com componentes standalone e signals, responsivo (tabelas viram cartões no celular, sem rolagem lateral).
 - **Banco:** SQLite, com atualização automática do esquema ao iniciar, sem perder dados.
 - **Produção:** servidor próprio com Debian, publicado por Cloudflare Tunnel (HTTPS), backup diário e cópia externa, monitoramento de disponibilidade e publicação com um comando que confere arquivos proibidos antes do commit.
-- **Automação** ([automacao](automacao)): scripts que baixam as contas de luz e de água, conferem se foram pagas (inclusive "conta mínima", que não vira atraso) e enviam ao sistema pela API, com o valor e o vencimento. Percorrem as páginas do histórico da distribuidora para meses antigos, aceitam o número antigo da instalação e pedem a senha de novo quando ela é digitada errada.
+- **Automação** ([automacao](automacao)): scripts que baixam as contas de luz e de água, conferem se foram pagas (inclusive "conta mínima", que não vira atraso) e enviam ao sistema pela API, com o valor e o vencimento. Percorrem as páginas do histórico da distribuidora para meses antigos, aceitam o número antigo da instalação e pedem a senha de novo quando ela é digitada errada. Um **menu único** pede a senha do sistema uma vez e, na opção de luz, baixa, confere e envia as contas de uma vez; o PDF da conta de água é anexado também à conta que já tinha sido lançada sem ele.
 
 ## Qualidade
 
-- **107 testes automatizados** no back-end (pytest) e testes do front-end (Angular), rodando no GitHub Actions a cada envio.
+- **110 testes automatizados** no back-end (pytest) e testes do front-end (Angular), rodando no GitHub Actions a cada envio.
 - As regras de negócio ficam em `app/regras.py`, separadas das rotas, e cada uma tem teste com os exemplos combinados com a administração (por exemplo, um acerto de saída completo, com a luz pela regra de 3 e o saldo arredondado, dá exatamente R$ 887).
 - [Especificação do produto](docs/especificacao.docx): visão, requisitos funcionais e não funcionais, regras de negócio, casos de uso, rastreabilidade, riscos e o registro do que mudou durante a construção.
 - [CHANGELOG](CHANGELOG.md) com a evolução do sistema.

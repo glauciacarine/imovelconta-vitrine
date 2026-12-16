@@ -480,6 +480,8 @@ class AcertoSaida(Base):
     valor_ultima_conta_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     observacao: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # A administração marca "Mostrar para o(a) morador(a)"; sem marcar, só a administração vê
+    visivel_morador: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
     itens: Mapped[list["AcertoItem"]] = relationship(

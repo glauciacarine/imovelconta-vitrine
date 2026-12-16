@@ -11,16 +11,35 @@ from sqlalchemy.orm import Session
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro
 from app.database import get_db
-from app.models import AcertoItem, AcertoSaida, Apartamento, Usuario
-from app.regras import aluguel_vigente, apartamento_da_pessoa, calcular_acerto, ler_leitura_luz, ler_valor_em_centavos
+from app.models import AcertoItem, AcertoSaida, Apartamento, Cobranca, Conta, Usuario
+from app.regras import (agua_remanescente, aluguel_vigente, apartamento_da_pessoa, calcular_acerto, ler_leitura_luz,
+                        ler_valor_em_centavos)
 
 router = APIRouter(prefix="/admin/moradores", tags=["Acerto de saída"], dependencies=[Depends(administradora_da_api)])
 
 
+def ultima_agua_do_apartamento(db: Session, apartamento_id: int | None, ate: str | None = None) -> int:
+    """Parte do apartamento na última conta de água lançada (centavos), até o mês "ate" (AAAA-MM)."""
+    if apartamento_id is None:
+        return 0
+    consulta = (
+        db.query(Cobranca)
+        .join(Conta, Conta.id == Cobranca.conta_id)
+        .filter(Conta.tipo == "agua", Cobranca.apartamento_id == apartamento_id)
+    )
+    if ate:
+        consulta = consulta.filter(Conta.referencia <= ate)
+    cobranca = consulta.order_by(Conta.referencia.desc(), Conta.id.desc()).first()
+    return cobranca.valor_centavos if cobranca else 0
+
+
 def montar_acerto(db: Session, usuario: Usuario, somente_salvo: bool = False) -> dict | None:
-    """O acerto da pessoa: o salvo ou, se não houver, a sugestão com os valores do cadastro."""
+    """O acerto da pessoa: o salvo ou, se não houver, a sugestão com os valores do cadastro.
+
+    somente_salvo (painel do(a) morador(a)): só o acerto salvo E marcado para mostrar à pessoa.
+    """
     acerto = db.query(AcertoSaida).filter(AcertoSaida.usuario_id == usuario.id).first()
-    if acerto is None and somente_salvo:
+    if somente_salvo and (acerto is None or not acerto.visivel_morador):
         return None
 
     if acerto is not None:
@@ -44,11 +63,18 @@ def montar_acerto(db: Session, usuario: Usuario, somente_salvo: bool = False) ->
             "aluguel": vigente.valor_centavos if vigente else ((a and a.valor_aluguel_centavos) or 0), "iptu": (a and a.valor_iptu_centavos) or 0,
             "internet": (a and a.valor_internet_centavos) or 0,
             "condominio": (a and a.valor_condominio_centavos) or 0,
-            "agua": 0,  # a água remanescente é informada pela administração
+            "agua": 0,  # preenchida abaixo: a sugestão pela última conta de água
         }
         luz = (None, None, None)
         itens = []
         observacao, atualizado_em = None, None
+
+    # Água remanescente: a parte do apto na última conta ÷ 30 × dias morados (sugestão; editável)
+    mes_saida = usuario.data_saida.strftime("%Y-%m") if usuario.data_saida else None
+    agua_ultima = ultima_agua_do_apartamento(db, apartamento.id if apartamento else None, mes_saida)
+    agua_sugerida = agua_remanescente(agua_ultima, usuario.data_saida) if usuario.data_saida else 0
+    if acerto is None:
+        entrada["agua"] = agua_sugerida
 
     resposta = {
         "salvo": acerto is not None,
@@ -58,10 +84,13 @@ def montar_acerto(db: Session, usuario: Usuario, somente_salvo: bool = False) ->
         "data_saida": usuario.data_saida,
         "leitura_saida": usuario.leitura_luz_saida,
         **{k: v / 100 for k, v in entrada.items()},
+        "agua_ultima_conta": agua_ultima / 100,
+        "agua_sugerida": agua_sugerida / 100,
         "leitura_ultima_conta": luz[0],
         "kwh_ultima_conta": luz[1],
         "valor_ultima_conta": None if luz[2] is None else luz[2] / 100,
         "observacao": observacao,
+        "visivel_morador": bool(acerto and acerto.visivel_morador),
         "itens": [{"descricao": d, "valor": v / 100, "devolver": dev} for d, v, dev in itens],
         "atualizado_em": atualizado_em,
     }
@@ -72,6 +101,7 @@ def montar_acerto(db: Session, usuario: Usuario, somente_salvo: bool = False) ->
 
     r = calcular_acerto(
         usuario.data_saida, **entrada,
+        agua_ultima_conta=agua_ultima,
         leitura_saida=usuario.leitura_luz_saida,
         leitura_ultima_conta=luz[0], kwh_ultima_conta=luz[1], valor_ultima_conta=luz[2],
         itens=itens,
@@ -157,6 +187,7 @@ def salvar_acerto(usuario_id: int, dados: esquemas.AcertoEntrada, db: Session = 
     acerto.leitura_ultima_conta, acerto.kwh_ultima_conta, acerto.valor_ultima_conta_centavos = leitura, kwh, valor_luz
 
     acerto.observacao = (dados.observacao or "").strip()[:1000] or None
+    acerto.visivel_morador = dados.visivel_morador
 
     acerto.itens.clear()
     for posicao, item in enumerate(dados.itens):

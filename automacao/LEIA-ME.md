@@ -109,14 +109,20 @@ Boa hora para conferir: alguns dias depois do vencimento, para o pagamento já a
 
 ## Atalho na Área de Trabalho (sem VS Code)
 
-`Contas.bat` abre o menu `menu-contas.ps1`:
+`Contas.bat` abre o menu (`menu-contas.ps1`, que roda o `menu_contas.py`). Ao abrir, ele pede a
+senha do ImovelConta **uma vez** e fica conectado enquanto a janela estiver aberta (a senha fica
+só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 
-1. baixar as contas de luz e mandar ao ImovelConta (o apartamento é achado pela UC);
-2. conferir se as contas de luz estão pagas e mandar a situação ao ImovelConta;
-3. baixar a conta de água, lançar no ImovelConta (mostra a divisão e pede confirmação;
-   a fatura de novembro entra na cobrança de dezembro) e mandar a situação;
-4. abrir a pasta das contas. Ele usa o Python do projeto
-(`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
+1. **Luz:** baixa as contas do mês, confere se estão pagas e manda tudo ao ImovelConta (os PDFs e
+   a situação de cada uma), com o Chrome aberto uma vez só. Pode rodar o mesmo mês de novo, uns
+   dias depois: o que já foi baixado não é baixado outra vez; ele só confere e envia;
+2. **Água:** baixa a conta, lança no ImovelConta (mostra a divisão e pede confirmação; a fatura
+   de novembro entra na cobrança de dezembro) e manda a situação;
+3. abre a pasta das contas;
+0. sai.
+
+Ele usa o Python do projeto (`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
+Os scripts continuam funcionando sozinhos, pela linha de comando (veja acima).
 
 Para criar o atalho na Área de Trabalho, rode uma vez no PowerShell, nesta pasta:
 

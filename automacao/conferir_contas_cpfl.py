@@ -32,27 +32,13 @@ def data_br(dia: date | None) -> str:
     return dia.strftime("%d/%m/%Y") if dia else ""
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Confere no site da CPFL se as contas de luz do mês estão pagas.")
-    parser.add_argument("--mes", help="mês de consumo, AAAA-MM (padrão: o mês passado)")
-    parser.add_argument("--enviar", action="store_true", help="manda a situação de cada conta ao ImovelConta")
-    args = parser.parse_args()
-
-    mes = args.mes or mes_anterior(date.today())
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
-        raise SystemExit("Use o mês no formato AAAA-MM, por exemplo 2026-11.")
-
-    arquivo_config = PASTA_SCRIPT / "config.ini"
-    if not arquivo_config.exists():
-        raise SystemExit("Falta o config.ini. Copie o config.exemplo.ini para config.ini e preencha.")
-    config = configparser.ConfigParser(interpolation=None)
-    config.read(arquivo_config, encoding="utf-8")
-
+def conferir_do_mes(cpfl: AgenciaCpfl, mes: str, ucs: list[str]) -> list[dict]:
+    """Lê no site da CPFL a situação da conta do mês de cada UC (o Chrome já está com login)."""
     resultados: list[dict] = []
 
-    def conferir_lista(cpfl: AgenciaCpfl, ucs: list[str]) -> list[str]:
+    def conferir_lista(lista: list[str]) -> list[str]:
         falharam = []
-        for uc in ucs:
+        for uc in lista:
             try:
                 try:
                     cpfl.escolher_uc(uc)
@@ -76,24 +62,21 @@ def main() -> None:
             resultados.append({"uc": uc, **lido})
         return falharam
 
-    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
-    try:
-        cpfl.esperar_login()
-        ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
-        print(f"\n== Conferindo as contas de {mes}")
-        falharam = conferir_lista(cpfl, ucs)
-        if falharam:
-            print(f"\n== Tentando de novo {len(falharam)} unidade(s) que falharam")
-            cpfl.pagina.wait_for_timeout(3000)
-            conferir_lista(cpfl, falharam)
-    finally:
-        cpfl.fechar()
+    print(f"\n== Conferindo as contas de {mes}")
+    falharam = conferir_lista(ucs)
+    if falharam:
+        print(f"\n== Tentando de novo {len(falharam)} unidade(s) que falharam")
+        cpfl.pagina.wait_for_timeout(3000)
+        conferir_lista(falharam)
+    return resultados
 
-    # Resumo e planilha
+
+def resumo_e_planilha(mes: str, resultados: list[dict], total: int) -> dict[str, int]:
+    """Mostra o resumo do mês e grava a planilha "situacao-luz AAAA-MM.csv". Devolve a contagem."""
     contagem = {s: sum(1 for r in resultados if r["situacao"] == s) for s in ("paga", "aberto", "atraso", "minima")}
     print(f"\nResumo de {mes}: {contagem['paga']} paga(s), {contagem['aberto']} em aberto, "
           f"{contagem['atraso']} em atraso, {contagem['minima']} conta(s) mínima(s), "
-          f"{len(ucs) - len(resultados)} sem resposta")
+          f"{total - len(resultados)} sem resposta")
     planilha = PASTA_SCRIPT / f"situacao-luz {mes}.csv"
     with planilha.open("w", newline="", encoding="utf-8-sig") as saida:
         escritor = csv.writer(saida, delimiter=";")
@@ -102,13 +85,44 @@ def main() -> None:
             escritor.writerow([uc_formatada(r["uc"]), mes, NOMES_SITUACAO[r["situacao"]],
                                data_br(r["vencimento"]), data_br(r["paga_em"]), r["valor"] or ""])
     print(f"Planilha: {planilha}")
+    return contagem
 
+
+def situacoes_para_enviar(mes: str, resultados: list[dict]) -> list[dict]:
+    return [
+        {"tipo": "energia", "referencia": mes, "instalacao": r["uc"], "situacao": r["situacao"],
+         "vencimento": r["vencimento"], "paga_em": r["paga_em"], "valor": r["valor"]}
+        for r in resultados
+    ]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Confere no site da CPFL se as contas de luz do mês estão pagas.")
+    parser.add_argument("--mes", help="mês de consumo, AAAA-MM (padrão: o mês passado)")
+    parser.add_argument("--enviar", action="store_true", help="manda a situação de cada conta ao ImovelConta")
+    args = parser.parse_args()
+
+    mes = args.mes or mes_anterior(date.today())
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
+        raise SystemExit("Use o mês no formato AAAA-MM, por exemplo 2026-11.")
+
+    arquivo_config = PASTA_SCRIPT / "config.ini"
+    if not arquivo_config.exists():
+        raise SystemExit("Falta o config.ini. Copie o config.exemplo.ini para config.ini e preencha.")
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(arquivo_config, encoding="utf-8")
+
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    try:
+        cpfl.esperar_login()
+        ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
+        resultados = conferir_do_mes(cpfl, mes, ucs)
+    finally:
+        cpfl.fechar()
+
+    resumo_e_planilha(mes, resultados, len(ucs))
     if args.enviar:
-        enviar_situacoes(config, [
-            {"tipo": "energia", "referencia": mes, "instalacao": r["uc"], "situacao": r["situacao"],
-             "vencimento": r["vencimento"], "paga_em": r["paga_em"], "valor": r["valor"]}
-            for r in resultados
-        ])
+        enviar_situacoes(config, situacoes_para_enviar(mes, resultados))
 
 
 if __name__ == "__main__":

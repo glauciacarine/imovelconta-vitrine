@@ -4,6 +4,15 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 
 ## Dezembro de 2026
 
+### Adicionado (v31)
+- **Acerto de saída visível só quando a administração quer:** a caixa "Mostrar este acerto para o(a) morador(a) no painel". Sem marcar, o acerto fica salvo e só a administração vê. Os acertos que já existiam continuam visíveis.
+- **Água remanescente sugerida:** a parte do apartamento na última conta de água ÷ 30 × dias morados, com o botão "Usar a sugestão". O valor pode ser ajustado.
+- **PDF da conta de água anexado depois:** a conta lançada sem o PDF recebe o arquivo, conferindo o mês da fatura (`POST /admin/contas/agua/anexar-pdf`). A automação faz isso sozinha quando a conta já estava lançada, e `anexar_pdfs_agua.py` envia os PDFs que já estavam na pasta.
+- **Menu único da automação** (`menu_contas.py`): pede a senha do sistema uma vez e fica conectado enquanto a janela estiver aberta (entra de novo sozinho se a sessão cair). A opção de luz baixa, confere e envia as contas de uma vez.
+
+### Mudado (v31)
+- A internet não entra mais no acerto de saída.
+
 ### Adicionado (v30)
 - **Histórico de contas da administração**, em três abas: cobranças do mês e internet, contas de luz (valor, vencimento, situação e PDF) e contas de água do prédio (com o mês do consumo). Filtros por mês, apartamento e morador(a). A cobrança sem aluguel e sem Morador(a) aparece como "Fora da soma" (ou "Vazio · fora da soma") e não entra no total em aberto.
 - **Menu Apartamentos** com quatro partes: Dados (com a coluna Área, a soma dos cômodos com duas casas), Valores, Medidas e Itens emprestados. O lápis de cada parte abre o apartamento só naquela parte.

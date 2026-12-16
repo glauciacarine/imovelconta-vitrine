@@ -1162,3 +1162,7 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 
 /* Acerto de saída: o resultado da regra de 3 da luz, logo abaixo dos campos */
 .regra-de-3 { background: var(--cor-primaria-clara); border-radius: var(--raio); padding: 10px 14px; margin: 4px 0 18px; line-height: 1.7; }
+
+/* Botão com cara de link (ex.: "Usar a sugestão" no acerto de saída) */
+.link-botao { background: none; border: 0; padding: 0; color: var(--cor-primaria); text-decoration: underline; cursor: pointer; font: inherit; }
+.link-botao:hover { color: var(--cor-texto); }

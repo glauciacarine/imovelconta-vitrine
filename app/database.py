@@ -191,6 +191,15 @@ def atualizar_banco():
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN aluguel_desde DATE"))
 
+    # Acerto de saída: "mostrar para o(a) morador(a)". Os acertos que já existiam continuam
+    # visíveis, como eram antes desta opção
+    if inspect(engine).has_table("acertos_saida"):
+        colunas = {coluna["name"] for coluna in inspect(engine).get_columns("acertos_saida")}
+        if "visivel_morador" not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text("ALTER TABLE acertos_saida ADD COLUMN visivel_morador BOOLEAN NOT NULL DEFAULT 0"))
+                conexao.execute(text("UPDATE acertos_saida SET visivel_morador = 1"))
+
     # Reajuste do aluguel (data informada pela administração)
     colunas = {coluna["name"] for coluna in inspect(engine).get_columns("apartamentos")}
     if "proximo_reajuste" not in colunas:

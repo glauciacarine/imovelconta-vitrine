@@ -502,6 +502,7 @@ class AcertoEntrada(BaseModel):
     kwh_ultima_conta: str | float | None = None
     valor_ultima_conta: str | float | None = None
     observacao: str | None = None
+    visivel_morador: bool = False  # mostrar o acerto no painel do(a) morador(a)
     itens: list[AcertoItemEntrada] = []
 
 
@@ -524,6 +525,9 @@ class Acerto(BaseModel):
     internet: float
     condominio: float
     agua: float
+    agua_ultima_conta: float = 0  # parte do apto na última conta de água (base da sugestão)
+    agua_sugerida: float = 0  # última conta ÷ 30 × dias morados
+    visivel_morador: bool = False  # o(a) morador(a) vê o acerto no painel
     leitura_ultima_conta: float | None
     kwh_ultima_conta: float | None
     valor_ultima_conta: float | None

@@ -14,7 +14,7 @@ import { Acerto, AcertoEntrada } from '../../../core/modelos';
 
 /**
  * Número digitado: "12.000" → 12000 (ponto de milhar); "180,50" → 180.5.
- * Em dinheiro, o último separador com 2 casas é o dos centavos ("242.18" também vale).
+ * Em dinheiro, o último separador com 2 casas é o dos centavos ("180.50" também vale).
  */
 function numeroDoCampo(texto: string, dinheiro = false): number | null {
   let limpo = texto.replace(/R\$|kwh|\s/gi, '');
@@ -65,6 +65,7 @@ export class AcertoSaida implements OnInit {
     kwh_ultima_conta: [''],
     valor_ultima_conta: [''],
     observacao: [''],
+    visivel_morador: [false],
     itens: this.fb.array<FormGroup>([]),
   });
 
@@ -107,7 +108,7 @@ export class AcertoSaida implements OnInit {
     this.form.patchValue({
       aluguel: reais(a.aluguel),
       iptu: reais(a.iptu),
-      internet: reais(a.internet),
+      internet: '',  // a internet não entra no acerto
       condominio: reais(a.condominio),
       agua: reais(a.agua),
       leitura_saida: a.leitura_saida === null ? '' : numeroBr(a.leitura_saida, 3),
@@ -115,6 +116,7 @@ export class AcertoSaida implements OnInit {
       kwh_ultima_conta: a.kwh_ultima_conta === null ? '' : numeroBr(a.kwh_ultima_conta, 3),
       valor_ultima_conta: reais(a.valor_ultima_conta),
       observacao: a.observacao ?? '',
+      visivel_morador: a.visivel_morador,
     });
     this.itens.clear();
     for (const item of a.itens) {
@@ -130,6 +132,21 @@ export class AcertoSaida implements OnInit {
     this.itens.removeAt(posicao);
   }
 
+  /** O valor no campo de água é diferente da sugestão (última conta ÷ 30 × dias morados)? */
+  protected aguaDiferenteDaSugestao(): boolean {
+    const a = this.acerto();
+    const campo = numeroDoCampo(this.luz().agua ?? '', true) ?? 0;
+    return !!a && Math.abs(campo - a.agua_sugerida) > 0.004;
+  }
+
+  protected usarAguaSugerida(): void {
+    const a = this.acerto();
+    if (!a) return;
+    this.form.controls.agua.setValue(
+      a.agua_sugerida.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    );
+  }
+
   private dados(): AcertoEntrada {
     return this.form.getRawValue() as AcertoEntrada;
   }
@@ -141,9 +158,11 @@ export class AcertoSaida implements OnInit {
 
   /** Salva: a partir daqui, a pessoa vê o acerto no painel dela. */
   async salvar(): Promise<void> {
-    if (!this.acerto()?.salvo && !this.encerrado()) {
+    // Só confirma quando o acerto vai passar a aparecer para a pessoa agora
+    const mostrar = this.form.controls.visivel_morador.value;
+    if (mostrar && !this.acerto()?.visivel_morador && !this.encerrado()) {
       const ok = await this.dialogo.confirmar(
-        `Depois de salvo, ${this.acerto()?.morador_nome ?? 'a pessoa'} passa a ver o acerto no painel. Salvar?`,
+        `Com "Mostrar este acerto" marcado, ${this.acerto()?.morador_nome ?? 'a pessoa'} passa a ver o acerto no painel. Salvar?`,
         { botao: 'Salvar' },
       );
       if (!ok) return;
@@ -158,7 +177,9 @@ export class AcertoSaida implements OnInit {
       next: (acerto) => {
         this.ocupado.set(false);
         this.acerto.set(acerto);
-        if (salvando) this.dialogo.sucesso('Acerto salvo');
+        if (salvando) {
+          this.dialogo.sucesso(acerto.visivel_morador ? 'Acerto salvo e visível para o(a) morador(a)' : 'Acerto salvo: só a administração vê');
+        }
         document.getElementById('resultado-acerto')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
       error: (erro) => {

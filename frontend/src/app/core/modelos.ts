@@ -399,6 +399,9 @@ export interface Acerto {
   internet: number;
   condominio: number;
   agua: number;
+  agua_ultima_conta: number; // parte do apto na última conta de água
+  agua_sugerida: number; // última conta ÷ 30 × dias morados
+  visivel_morador: boolean; // o(a) morador(a) vê o acerto no painel
   leitura_ultima_conta: number | null;
   kwh_ultima_conta: number | null;
   valor_ultima_conta: number | null;
@@ -429,6 +432,7 @@ export interface AcertoEntrada {
   kwh_ultima_conta: string;
   valor_ultima_conta: string;
   observacao: string;
+  visivel_morador: boolean; // mostrar o acerto no painel do(a) morador(a)
   itens: { descricao: string; valor: string; devolver: boolean }[];
 }
 

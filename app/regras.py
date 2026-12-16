@@ -560,6 +560,22 @@ def _proporcional(centavos: int, dias: int, dias_mes: int) -> int:
     return int((Decimal(centavos) * dias / dias_mes).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+DIAS_DO_MES_NO_ACERTO = 30  # no acerto de saída, o mês conta sempre como 30 dias
+
+
+def dias_morados_no_mes(data_saida: date) -> int:
+    """Dias morados no mês da saída: o dia da saída conta; saída no último dia do mês = 30."""
+    ultimo_dia = calendar.monthrange(data_saida.year, data_saida.month)[1]
+    if data_saida.day == ultimo_dia:
+        return DIAS_DO_MES_NO_ACERTO
+    return min(data_saida.day, DIAS_DO_MES_NO_ACERTO)
+
+
+def agua_remanescente(agua_ultima_conta: int, data_saida: date) -> int:
+    """Sugestão da água remanescente: parte do apto na última conta ÷ 30 × dias morados."""
+    return _proporcional(agua_ultima_conta, dias_morados_no_mes(data_saida), DIAS_DO_MES_NO_ACERTO)
+
+
 def calcular_acerto(
     data_saida: date,
     *,
@@ -568,6 +584,7 @@ def calcular_acerto(
     internet: int = 0,
     condominio: int = 0,
     agua: int = 0,
+    agua_ultima_conta: int | None = None,
     leitura_saida: float | None = None,
     leitura_ultima_conta: float | None = None,
     kwh_ultima_conta: float | None = None,
@@ -579,19 +596,17 @@ def calcular_acerto(
     - O mês conta sempre como 30 dias. O dia da saída conta como morado (saída em 20/12 =
       20 dias morados); saída no último dia do mês = 30 dias morados (nada a devolver).
     - Informativo: o aluguel dos dias morados (aluguel ÷ 30 × dias morados).
-    - A cobrar: a água remanescente (a dos dias morados depois da última conta, informada pela
-      administração), inteira, sem proporção: a água da última conta já foi gasta e cobrada.
-    - A cobrar, proporcional aos dias morados: a internet do mês da saída (seria cobrada só no
-      mês seguinte).
+    - A cobrar: a água remanescente, inteira. A sugestão é a parte do apartamento na última
+      conta de água ÷ 30 × dias morados (agua_ultima_conta); a administração pode ajustar.
+    - A internet não entra no acerto (o parâmetro internet é ignorado).
     - Luz (regra de 3): (leitura na saída − leitura da última conta) × valor ÷ kWh da última conta.
     - A devolver: aluguel, condomínio e IPTU (pagos adiantado) menos a parte dos dias morados.
     - itens: (descrição, valor, devolver). devolver=False soma em "a cobrar".
     - Saldo sem centavos, arredondado para o real mais próximo (0,50 ou mais sobe).
       Positivo = a pessoa paga; negativo = a pessoa recebe.
     """
-    dias_mes = 30  # o mês conta sempre como 30 dias
-    ultimo_dia = calendar.monthrange(data_saida.year, data_saida.month)[1]
-    morados = dias_mes if data_saida.day == ultimo_dia else min(data_saida.day, dias_mes)
+    dias_mes = DIAS_DO_MES_NO_ACERTO
+    morados = dias_morados_no_mes(data_saida)
     nao_morados = dias_mes - morados
 
     cobrar: list[dict] = []
@@ -607,9 +622,11 @@ def calcular_acerto(
         return f"{c / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
     mes = f"{data_saida.month:02d}/{data_saida.year}"
-    linha(cobrar, "Água remanescente (dias morados)", "valor informado", agua)
-    linha(cobrar, f"Internet de {mes}", f"{reais(internet)} ÷ {dias_mes} × {morados} dias",
-          _proporcional(internet, morados, dias_mes))
+    if agua_ultima_conta and agua == _proporcional(agua_ultima_conta, morados, dias_mes):
+        conta_agua = f"{reais(agua_ultima_conta)} da última conta ÷ {dias_mes} × {morados} dias"
+    else:
+        conta_agua = "valor ajustado"
+    linha(cobrar, "Água remanescente (dias morados)", conta_agua, agua)
 
     if leitura_saida is None:
         avisos.append("Falta a leitura do relógio de luz na saída (cadastro do(a) morador(a), seção Mudança).")

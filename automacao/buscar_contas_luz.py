@@ -387,8 +387,12 @@ class ImovelConta:
     def __init__(self, site: str):
         self.site = site.rstrip("/")
         self.abridor = request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        # Usuário e senha ficam só na memória, enquanto o programa está aberto: se o site
+        # encerrar a sessão (por exemplo, o servidor reiniciou), o programa entra de novo sozinho
+        self._login: tuple[str, str] | None = None
+        self.usuario = ""
 
-    def _pedir(self, caminho: str, corpo: bytes | None, tipo: str = "application/json"):
+    def _pedir(self, caminho: str, corpo: bytes | None, tipo: str = "application/json", _de_novo: bool = False):
         pedido = request.Request(
             self.site + caminho,
             data=corpo,
@@ -399,6 +403,10 @@ class ImovelConta:
             with self.abridor.open(pedido, timeout=60) as resposta:
                 return json.loads(resposta.read() or b"{}")
         except error.HTTPError as falha:
+            if falha.code == 401 and self._login and caminho != "/api/auth/login" and not _de_novo:
+                print("  (a sessão no ImovelConta tinha caído; entrando de novo)")
+                self.entrar(*self._login)
+                return self._pedir(caminho, corpo, tipo, _de_novo=True)
             try:
                 detalhe = json.loads(falha.read()).get("detail")
             except Exception:
@@ -407,6 +415,8 @@ class ImovelConta:
 
     def entrar(self, usuario: str, senha: str) -> None:
         self._pedir("/api/auth/login", json.dumps({"identificador": usuario, "senha": senha}).encode(), "application/json")
+        self._login = (usuario, senha)
+        self.usuario = usuario
 
     def _enviar_pdf(self, caminho: str, campos: dict, arquivo: Path) -> dict:
         """Formulário com campos de texto e o PDF (como a tela do site manda)."""
@@ -435,6 +445,10 @@ class ImovelConta:
         campos = {"tipo": "agua", "referencia": referencia, "valor": valor, "taxa_servico": taxa,
                   "vencimento": vencimento}
         return self._enviar_pdf("/api/admin/contas", campos, arquivo)
+
+    def anexar_pdf_agua(self, arquivo: Path, referencia: str) -> dict:
+        """Anexa o PDF da CORSAN à conta de água já lançada sem ele (não mexe em valores)."""
+        return self._enviar_pdf("/api/admin/contas/agua/anexar-pdf", {"referencia": referencia}, arquivo)
 
     def ucs_anteriores(self) -> dict[str, list[str]]:
         """{UC atual: [UC anterior]} dos apartamentos que têm a UC anterior no cadastro."""

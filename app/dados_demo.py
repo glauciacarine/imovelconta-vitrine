@@ -278,8 +278,9 @@ def criar(db) -> None:
         salvar_acerto(pessoa.id, esquemas.AcertoEntrada(
             leitura_ultima_conta=leitura, kwh_ultima_conta="150", valor_ultima_conta="120,00",
             aluguel=f"{(aptos['202'] if pessoa is not helena else aptos['102']).valor_aluguel:.2f}".replace(".", ","),
-            iptu="50,00", internet="80,00", condominio="150,00", agua="95,40",
+            iptu="50,00", condominio="150,00", agua="95,40",
             observacao="Valores combinados na vistoria de saída.",
+            visivel_morador=True,  # marcado "mostrar para o(a) morador(a)"
             itens=[{"descricao": "Material de pintura", "valor": "250,00"},
                    {"descricao": "Mão de obra", "valor": "300,00"},
                    {"descricao": "Taxa de limpeza", "valor": "150,00"}],

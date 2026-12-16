@@ -1017,57 +1017,45 @@ def encontrar_ucs(cpfl: "AgenciaCpfl", config, foto: bool = False) -> list[tuple
     return ucs
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Baixa as contas de luz de todas as UCs na Agência Virtual da CPFL.")
-    parser.add_argument("--mes", help="mês de consumo, AAAA-MM (padrão: o mês passado)")
-    parser.add_argument("--enviar", action="store_true", help="envia as contas ao ImovelConta")
-    parser.add_argument("--listar", action="store_true", help="só mostra as UCs que o login acessa")
-    parser.add_argument("--manual", action="store_true", help="você troca o titular na tela; o script baixa as UCs de cada um")
-    args = parser.parse_args()
+class Baixador:
+    """Baixa os PDFs das contas de luz de um mês (no Chrome já aberto e com login).
 
-    mes = args.mes or mes_anterior(date.today())
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
-        raise SystemExit("Use o mês no formato AAAA-MM, por exemplo 2026-11.")
+    Usado pelo baixar_contas_cpfl.py e pelo menu (opção que baixa, confere e envia).
+    """
 
-    arquivo_config = PASTA_SCRIPT / "config.ini"
-    if not arquivo_config.exists():
-        raise SystemExit("Falta o config.ini. Copie o config.exemplo.ini para config.ini e preencha.")
-    config = configparser.ConfigParser(interpolation=None)
-    config.read(arquivo_config, encoding="utf-8")
-    pasta_mes = Path(config["geral"]["pasta"]) / mes
-    ignorar, _, _ = opcoes_das_ucs(config)
+    def __init__(self, config, mes: str, site=None):
+        self.config, self.mes, self.site = config, mes, site
+        self.pasta_mes = Path(config["geral"]["pasta"]) / mes
+        self.registro = PASTA_SCRIPT / "baixados.txt"
+        self.ja_baixados = ler_registro(self.registro)
+        self.novos: list[tuple[Path, str]] = []
+        self._anteriores: dict[str, list[str]] | None = None
 
-    registro = PASTA_SCRIPT / "baixados.txt"
-    ja_baixados = ler_registro(registro)
-    novos: list[tuple[Path, str]] = []
-    site = None  # ImovelConta: só entra se precisar
-    anteriores: dict[str, list[str]] | None = None
-
-    def ucs_anteriores(uc: str) -> list[str]:
+    def ucs_anteriores(self, uc: str) -> list[str]:
         """UC anterior cadastrada no ImovelConta (busca uma vez só, quando um PDF vem com outro número)."""
-        nonlocal site, anteriores
-        if anteriores is None:
+        if self._anteriores is None:
             print("\n  O PDF não tem a UC atual. Vou ver no ImovelConta se esta UC tem número anterior.")
             try:
-                site = site or conectar(config)
-                anteriores = site.ucs_anteriores()
+                self.site = self.site or conectar(self.config)
+                self._anteriores = self.site.ucs_anteriores()
             except (SystemExit, RuntimeError, OSError) as falha:
                 print(f"  ! Não consegui ver as UCs anteriores no ImovelConta: {falha}")
-                anteriores = {}
-        return anteriores.get(uc, [])
+                self._anteriores = {}
+        return self._anteriores.get(uc, [])
 
-    def baixar_ucs(cpfl, ucs) -> None:
-        falharam = baixar_lista(cpfl, ucs)
+    def baixar_ucs(self, cpfl, ucs) -> None:
+        falharam = self.baixar_lista(cpfl, ucs)
         if falharam:
             print(f"\n== Tentando de novo {len(falharam)} unidade(s) que falharam")
             cpfl.pagina.wait_for_timeout(3000)
-            baixar_lista(cpfl, falharam)
+            self.baixar_lista(cpfl, falharam)
 
-    def baixar_lista(cpfl, ucs) -> list[str]:
+    def baixar_lista(self, cpfl, ucs) -> list[str]:
+        mes, pasta_mes = self.mes, self.pasta_mes
         falharam = []
         for uc in ucs:
             chave = f"conta|{uc}|{mes}"
-            if chave in ja_baixados and (pasta_mes / f"UC {uc} - {mes}.pdf").exists():
+            if chave in self.ja_baixados and (pasta_mes / f"UC {uc} - {mes}.pdf").exists():
                 print(f"  UC {uc}: já baixada antes")
                 continue
             try:
@@ -1085,8 +1073,8 @@ def main() -> None:
                 falharam.append(uc)
                 continue
             e_da_uc, e_do_mes = conferir_pdf(conteudo, uc, mes)
-            if e_da_uc is False and ucs_anteriores(uc):
-                e_da_uc, e_do_mes = conferir_pdf(conteudo, uc, mes, ucs_anteriores(uc))
+            if e_da_uc is False and self.ucs_anteriores(uc):
+                e_da_uc, e_do_mes = conferir_pdf(conteudo, uc, mes, self.ucs_anteriores(uc))
             if e_da_uc is False:
                 print(f"  ✗ UC {uc}: o PDF baixado é de outra UC (nem a atual nem a anterior); não salvei")
                 falharam.append(uc)
@@ -1094,13 +1082,42 @@ def main() -> None:
             pasta_mes.mkdir(parents=True, exist_ok=True)
             destino = pasta_mes / f"UC {uc} - {mes}.pdf"
             destino.write_bytes(conteudo)
-            anotar(registro, chave)
-            ja_baixados.add(chave)
-            novos.append((destino, mes))
+            anotar(self.registro, chave)
+            self.ja_baixados.add(chave)
+            self.novos.append((destino, mes))
             aviso = "  (atenção: não achei o mês no PDF; confira)" if e_do_mes is False else ""
             print(f"  ✓ UC {uc}: salvo{aviso}")
             time.sleep(2)  # uma pausa entre as unidades
         return falharam
+
+    def enviar(self) -> None:
+        """Manda ao ImovelConta os PDFs do mês que ainda não foram (os novos e os que já estavam na pasta)."""
+        todos = {str(a): (a, m) for a, m in arquivos_da_pasta(self.config, self.mes)}
+        todos.update({str(a): (a, m) for a, m in self.novos})
+        enviar(self.config, list(todos.values()), self.site)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Baixa as contas de luz de todas as UCs na Agência Virtual da CPFL.")
+    parser.add_argument("--mes", help="mês de consumo, AAAA-MM (padrão: o mês passado)")
+    parser.add_argument("--enviar", action="store_true", help="envia as contas ao ImovelConta")
+    parser.add_argument("--listar", action="store_true", help="só mostra as UCs que o login acessa")
+    parser.add_argument("--manual", action="store_true", help="você troca o titular na tela; o script baixa as UCs de cada um")
+    args = parser.parse_args()
+
+    mes = args.mes or mes_anterior(date.today())
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
+        raise SystemExit("Use o mês no formato AAAA-MM, por exemplo 2026-11.")
+
+    arquivo_config = PASTA_SCRIPT / "config.ini"
+    if not arquivo_config.exists():
+        raise SystemExit("Falta o config.ini. Copie o config.exemplo.ini para config.ini e preencha.")
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(arquivo_config, encoding="utf-8")
+    ignorar, _, _ = opcoes_das_ucs(config)
+
+    baixador = Baixador(config, mes)
+    baixar_ucs = baixador.baixar_ucs
 
     cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
     try:
@@ -1140,11 +1157,9 @@ def main() -> None:
     finally:
         cpfl.fechar()
 
-    print(f"\n{len(novos)} conta(s) nova(s) em {pasta_mes}")
+    print(f"\n{len(baixador.novos)} conta(s) nova(s) em {baixador.pasta_mes}")
     if args.enviar:
-        todos = {str(a): (a, m) for a, m in arquivos_da_pasta(config, mes)}
-        todos.update({str(a): (a, m) for a, m in novos})
-        enviar(config, list(todos.values()), site)
+        baixador.enviar()
 
 
 if __name__ == "__main__":

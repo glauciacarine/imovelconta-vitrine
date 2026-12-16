@@ -17,8 +17,10 @@
       @if (a.data_saida) { · saída em <strong>{{ a.data_saida | dataBr }}</strong> }
       @if (a.salvo && encerrado()) {
         <span class="etiqueta etiqueta--sucesso">Salvo</span>
+      } @else if (a.salvo && a.visivel_morador) {
+        <span class="etiqueta etiqueta--sucesso">Salvo: o(a) morador(a) vê no painel</span>
       } @else if (a.salvo) {
-        <span class="etiqueta etiqueta--sucesso">Salvo: a pessoa vê no painel</span>
+        <span class="etiqueta etiqueta--neutra">Salvo: só a administração vê</span>
       } @else {
         <span class="etiqueta etiqueta--neutra">Ainda não salvo</span>
       }
@@ -43,21 +45,25 @@
       <div class="dica dica--abaixo-da-linha">Aluguel, condomínio e IPTU são pagos adiantado: os dias não morados são devolvidos (o mês conta como 30 dias).</div>
       <div class="linha-campos">
         <div class="campo">
-          <label for="internet">Internet (R$)</label>
-          <input type="text" inputmode="decimal" id="internet" formControlName="internet" placeholder="0,00">
-        </div>
-        <div class="campo">
           <label for="condominio">Condomínio (R$)</label>
           <input type="text" inputmode="decimal" id="condominio" formControlName="condominio" placeholder="0,00">
         </div>
-      </div>
-      <div class="campo">
-        <label for="agua">Água remanescente (R$)</label>
-        <input type="text" inputmode="decimal" id="agua" formControlName="agua" placeholder="0,00">
-        <div class="dica">
-          A água dos dias morados depois da última conta. Entra inteira, sem proporção
-          (a água da última conta já foi gasta e cobrada). A internet é cobrada pelos dias morados.
+        <div class="campo">
+          <label for="agua">Água remanescente (R$)</label>
+          <input type="text" inputmode="decimal" id="agua" formControlName="agua" placeholder="0,00">
         </div>
+      </div>
+      <div class="dica dica--abaixo-da-linha">
+        @if (a.agua_ultima_conta && a.dias_morados) {
+          Água remanescente sugerida: {{ a.agua_ultima_conta | reais }} (parte do apto na última conta de água)
+          ÷ 30 × {{ a.dias_morados }} dias = <strong>{{ a.agua_sugerida | reais }}</strong>. Pode ajustar.
+          @if (aguaDiferenteDaSugestao()) {
+            <button type="button" class="link-botao" (click)="usarAguaSugerida()">Usar a sugestão</button>
+          }
+        } @else {
+          Sem conta de água lançada para este apartamento: informe a água remanescente.
+        }
+        A internet não entra no acerto.
       </div>
 
       <h2 class="subtitulo-secao">Luz (regra de 3)</h2>
@@ -114,8 +120,16 @@
       </div>
 
       <div class="campo">
-        <label for="observacao">Observação (aparece para a pessoa)</label>
+        <label for="observacao">Observação (aparece para a pessoa, se o acerto estiver visível)</label>
         <textarea id="observacao" rows="3" formControlName="observacao"></textarea>
+      </div>
+
+      <div class="campo">
+        <label class="caixa-selecao">
+          <input type="checkbox" formControlName="visivel_morador">
+          Mostrar este acerto para o(a) morador(a) no painel
+        </label>
+        <div class="dica">Sem marcar, o acerto fica salvo e só a administração vê.</div>
       </div>
 
       <div class="botoes">
@@ -132,8 +146,8 @@
         </p>
       } @else {
         <p class="dica">
-          "Calcular" só mostra o resultado. "Salvar" guarda e a pessoa passa a ver no painel dela até a data de saída.
-          Depois disso, use "Imprimir ou salvar PDF" para enviar.
+          "Calcular" só mostra o resultado. "Salvar" guarda o acerto; com "Mostrar este acerto" marcado, a pessoa
+          vê no painel dela até a data de saída. Depois disso, use "Imprimir ou salvar PDF" para enviar.
         </p>
       }
     </form>

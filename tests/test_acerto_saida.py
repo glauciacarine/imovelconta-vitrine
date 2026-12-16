@@ -21,21 +21,21 @@ def test_exemplo_combinado():
     # aluguel dos dias morados (só informativo): 900 ÷ 30 × 20 = 600
     assert [(l["descricao"], l["valor_centavos"]) for l in r["informativo"]] == [("Aluguel dos 20 dias morados", 60000)]
     # água remanescente inteira (80,00); internet e condomínio pelos 20 dias morados
-    # água remanescente inteira (80,00); internet pelos 20 dias morados; luz; itens
-    assert [l["valor_centavos"] for l in r["cobrar"]] == [8000, 2333, 7200, 25000, 30000, 15000]
+    # água remanescente inteira (80,00); luz; itens. A internet não entra no acerto.
+    assert [l["valor_centavos"] for l in r["cobrar"]] == [8000, 7200, 25000, 30000, 15000]
     assert r["cobrar"][0]["descricao"].startswith("Água remanescente")
     # aluguel, condomínio e IPTU pagos adiantado: 900 − 600; 50 − 33,33; 30 − 20
     assert [l["valor_centavos"] for l in r["devolver"]] == [30000, 1667, 1000]
-    assert r["total_cobrar_centavos"] == 87533
+    assert r["total_cobrar_centavos"] == 85200
     assert r["total_devolver_centavos"] == 32667
-    assert r["saldo_centavos"] == 54900  # R$ 548,66 -> R$ 549 (real mais próximo)
+    assert r["saldo_centavos"] == 52500  # R$ 525,33 -> R$ 525 (real mais próximo)
     assert r["avisos"] == []
 
 
 def test_saldo_negativo_a_pessoa_recebe_sem_centavos():
     r = _exemplo(itens=[("Desconto combinado", 100000, True)])
-    assert r["diferenca_centavos"] == 17533 - 132667
-    assert r["saldo_centavos"] == -115100  # recebe R$ 1.151 (R$ 1.151,34 arredondado)
+    assert r["diferenca_centavos"] == 15200 - 132667
+    assert r["saldo_centavos"] == -117500  # recebe R$ 1.175 (R$ 1.174,67 arredondado)
 
 
 def test_saida_no_ultimo_dia_nao_devolve_aluguel():
@@ -94,19 +94,24 @@ def _pessoa(db):
     return u
 
 
-def test_sugestao_usa_o_cadastro_e_a_agua_fica_para_informar(db):
+def test_sugestao_usa_o_cadastro_e_a_agua_pela_ultima_conta(db):
     u = _pessoa(db)
     a = montar_acerto(db, u)
     assert a["salvo"] is False
-    assert (a["aluguel"], a["iptu"], a["internet"], a["condominio"], a["agua"]) == (900, 30, 35, 50, 0)
+    assert (a["aluguel"], a["iptu"], a["condominio"]) == (900, 30, 50)
+    # água remanescente: 80,00 da última conta ÷ 30 × 20 dias morados (saída em 20/12)
+    assert (a["agua_ultima_conta"], a["agua_sugerida"], a["agua"]) == (80, 53.33, 53.33)
+    linha = next(l for l in a["cobrar"] if l["descricao"].startswith("Água"))
+    assert linha["conta"] == "80,00 da última conta ÷ 30 × 20 dias"
+    assert not any("Internet" in l["descricao"] for l in a["cobrar"])
     assert "Faltam os dados da última conta" in a["avisos"][0]
     assert montar_painel(db, u)["acerto"] is None  # a pessoa só vê depois de salvo
 
 
-def test_salvar_e_a_pessoa_ve_no_painel(db):
+def test_salvar_e_a_pessoa_ve_no_painel_so_se_marcado(db):
     u = _pessoa(db)
     dados = esquemas.AcertoEntrada(
-        aluguel="900,00", iptu="30,00", internet="35,00", condominio="50,00", agua="80,00",
+        aluguel="900,00", iptu="30,00", internet="35,00", condominio="50,00", agua="80,00", visivel_morador=True,
         leitura_ultima_conta="12.390", kwh_ultima_conta="150", valor_ultima_conta="120,00",
         itens=[
             {"descricao": "Material de pintura", "valor": "250,00"},
@@ -116,9 +121,13 @@ def test_salvar_e_a_pessoa_ve_no_painel(db):
         ],
     )
     a = salvar_acerto(u.id, dados, db)
-    assert a["salvo"] and a["saldo"] == 549 and a["total_cobrar"] == 875.33 and a["total_devolver"] == 326.67
-    assert len(a["itens"]) == 3
-    assert montar_painel(db, u)["acerto"]["saldo"] == 549
+    assert a["salvo"] and a["saldo"] == 525 and a["total_cobrar"] == 852 and a["total_devolver"] == 326.67
+    assert len(a["itens"]) == 3 and a["visivel_morador"]
+    assert montar_painel(db, u)["acerto"]["saldo"] == 525
+    # Sem marcar "mostrar para o(a) morador(a)": continua salvo, mas só a administração vê
+    a = salvar_acerto(u.id, dados.model_copy(update={"visivel_morador": False}), db)
+    assert a["salvo"] and not a["visivel_morador"]
+    assert montar_painel(db, u)["acerto"] is None
 
 
 def test_simular_nao_salva(db):
