@@ -1,0 +1,20 @@
+.venv/
+venv/
+__pycache__/
+*.db
+.env
+
+# PDFs das contas (têm dados pessoais)
+arquivos/
+
+# Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Testes
+.pytest_cache/
+
+# Dados para importar (planilhas antigas convertidas): nunca vão para o GitHub
+historico-*.json
+importacao/

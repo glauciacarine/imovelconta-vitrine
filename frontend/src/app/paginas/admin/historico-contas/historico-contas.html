@@ -1,0 +1,151 @@
+<div class="cabecalho-pagina">
+  <h1>Histórico de contas</h1>
+  <p>
+    Em abas separadas: as cobranças do mês e a internet, as contas de luz da RGE e as contas de água
+    da Corsan. Filtre por mês, apartamento ou Morador(a); os filtros valem para as três abas.
+  </p>
+</div>
+
+<section class="cartao">
+  <div class="filtros-historico">
+    <div class="campo">
+      <label for="hc_mes">Mês</label>
+      <input type="month" id="hc_mes" [value]="filtroMes()" (change)="mudarMes($event)">
+    </div>
+    <div class="campo">
+      <label for="hc_apto">Apartamento</label>
+      <select id="hc_apto" (change)="mudarApto($event)">
+        <option value="" [selected]="!filtroApto()">Todos</option>
+        @for (apto of dados()?.apartamentos ?? []; track apto.id) {
+          <option [value]="apto.id" [selected]="apto.id === filtroApto()">{{ apto.numero }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="hc_morador">Morador(a)</label>
+      <select id="hc_morador" (change)="mudarMorador($event)">
+        <option value="" [selected]="!filtroMorador()">Todos(as)</option>
+        @for (pessoa of dados()?.moradores ?? []; track pessoa.id) {
+          <option [value]="pessoa.id" [selected]="pessoa.id === filtroMorador()">
+            {{ pessoa.nome }}{{ pessoa.saiu ? ' (antigo/a)' : '' }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filtros-historico__acoes">
+      @if (filtroMes()) {
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="todosOsMeses()">Todos os meses</button>
+      }
+      @if (algumFiltro()) {
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="limpar()">Limpar filtros</button>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="cartao">
+  <div class="abas-historico" role="tablist">
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="abaAtual() === 'cobrancas'"
+            [attr.aria-selected]="abaAtual() === 'cobrancas'" (click)="abaAtual.set('cobrancas')">
+      Cobranças do mês e internet ({{ porAba().cobrancas.length }})
+    </button>
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="abaAtual() === 'luz'"
+            [attr.aria-selected]="abaAtual() === 'luz'" (click)="abaAtual.set('luz')">
+      Luz · RGE ({{ porAba().luz.length }})
+    </button>
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="abaAtual() === 'agua'"
+            [attr.aria-selected]="abaAtual() === 'agua'" (click)="abaAtual.set('agua')">
+      Água · Corsan ({{ porAba().agua.length }})
+    </button>
+  </div>
+
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+  @if (carregando() && !dados()) {
+    <p class="dica">Carregando…</p>
+  } @else if (!linhas().length) {
+    <p class="vazio">
+      Nenhuma conta nesta aba com esses filtros.
+      @if (abaAtual() === 'agua' && (filtroApto() || filtroMorador())) {
+        A conta de água é do prédio: tire o filtro de apartamento e de Morador(a) para vê-la.
+      }
+    </p>
+  } @else {
+    <p class="dica">
+      {{ linhas().length }} conta(s)
+      @if (abaAtual() === 'cobrancas' && emAberto()) {
+        · em aberto (cobrança do mês e internet): <strong>{{ emAberto() | reais }}</strong>
+      }
+    </p>
+    <div class="tabela-rolagem">
+      <table class="tabela-cartoes">
+        <thead>
+          <tr>
+            <th>Conta</th>
+            @if (abaAtual() !== 'agua') {
+              <th>Apto</th>
+              <th>Morador(a)</th>
+            }
+            <th>Valor</th>
+            <th>Vencimento</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (linha of linhas(); track linha.chave) {
+            <tr>
+              <td data-rotulo="Conta">
+                {{ nomes[linha.tipo] }}
+                <div class="dica historico-luz__mes">
+                  {{ linha.referencia | mesBr }}
+                  @if (linha.conta_id) {
+                    <a class="botao-icone" [href]="api.enderecoDoPdf(linha.conta_id)" target="_blank" rel="noopener"
+                       title="Abrir PDF" [attr.aria-label]="'Abrir o PDF: ' + nomes[linha.tipo] + ' de ' + (linha.referencia | mesBr)">
+                      <app-icone nome="documento" />
+                    </a>
+                    <a class="botao-icone" [href]="api.enderecoDoPdf(linha.conta_id, true)"
+                       title="Baixar PDF" [attr.aria-label]="'Baixar o PDF: ' + nomes[linha.tipo] + ' de ' + (linha.referencia | mesBr)">
+                      <app-icone nome="baixar" />
+                    </a>
+                  }
+                </div>
+                @if (linha.tipo === 'agua') {
+                  <div class="dica">consumo de {{ mesAnteriorA(linha.referencia) | mesBr }}</div>
+                }
+              </td>
+              @if (abaAtual() !== 'agua') {
+                <td data-rotulo="Apto">{{ linha.apartamento_numero }}</td>
+                <td data-rotulo="Morador(a)">{{ linha.morador_nome || '–' }}</td>
+              }
+              <td data-rotulo="Valor" class="valor-contas">
+                @if (linha.valor !== null) {
+                  <strong>{{ linha.valor | reais }}</strong>
+                } @else {
+                  <span class="dica">–</span>
+                }
+              </td>
+              <td data-rotulo="Vencimento">{{ linha.vencimento ? (linha.vencimento | dataBr) : '–' }}</td>
+              <td data-rotulo="Situação">
+                @if (linha.fora_da_soma === 'vazio') {
+                  <span class="etiqueta etiqueta--neutra" title="0 moradores e sem aluguel: não é pendência">Vazio · fora da soma</span>
+                } @else if (linha.fora_da_soma) {
+                  <span class="etiqueta etiqueta--neutra" title="Sem aluguel e sem Morador(a): não é pendência">Fora da soma</span>
+                } @else if (linha.tipo === 'luz' || linha.tipo === 'agua') {
+                  <app-selo-situacao [situacao]="linha.situacao" [pagaEm]="linha.situacao_paga_em"
+                                     [conferidaEm]="linha.situacao_conferida_em" [mostrarVazio]="true" />
+                } @else if (linha.paga) {
+                  <span class="etiqueta etiqueta--sucesso">Paga</span>
+                } @else if (linha.valor !== null && linha.aberto < linha.valor) {
+                  <span class="etiqueta etiqueta--alerta">Falta {{ linha.aberto | reais }}</span>
+                } @else {
+                  <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

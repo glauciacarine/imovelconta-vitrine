@@ -1,0 +1,15 @@
+# Tem senhas e dados das contas: nunca vão para o GitHub
+config.ini
+baixados.txt
+enviados.txt
+*.pdf
+perfil-cpfl/
+perfil-corsan/
+erros/
+historico-*.json
+importacao/
+*.csv
+gravacao*.py
+__pycache__/
+*.png
+.venv/

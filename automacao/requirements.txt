@@ -1,0 +1,3 @@
+# Bibliotecas das automações (Python 3.12 ou mais novo)
+playwright
+pypdf

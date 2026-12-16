@@ -1,0 +1,87 @@
+<header class="topo">
+  <div class="topo__conteudo">
+    <a routerLink="/" class="marca">
+      <app-logotipo />
+      <span>Imovel<span class="marca__destaque">Conta</span></span>
+    </a>
+
+    <nav class="menu" aria-label="Menu principal">
+      @if (auth.usuario(); as usuario) {
+        @if (!usuario.trocar_senha) {
+          <a routerLink="/painel" routerLinkActive="ativo">Painel</a>
+
+          @if (usuario.administrador) {
+            <a routerLink="/admin/historico-contas" routerLinkActive="ativo">Histórico de contas</a>
+
+            <div class="submenu" [class.submenu--aberto]="aberto() === 'cobrancas'">
+              <button type="button" class="menu__botao submenu__botao" [class.ativo]="grupoAtivo() === 'cobrancas'"
+                      [attr.aria-expanded]="aberto() === 'cobrancas'" aria-haspopup="true"
+                      (click)="alternar('cobrancas')">
+                Cobranças <span class="submenu__seta" aria-hidden="true">▾</span>
+              </button>
+              @if (aberto() === 'cobrancas') {
+                <div class="submenu__lista">
+                  <a routerLink="/admin/contas" routerLinkActive="ativo">Contas do mês</a>
+                  <a routerLink="/admin/historico" routerLinkActive="ativo">Histórico</a>
+                </div>
+              }
+            </div>
+
+            <div class="submenu" [class.submenu--aberto]="aberto() === 'apartamentos'">
+              <button type="button" class="menu__botao submenu__botao" [class.ativo]="grupoAtivo() === 'apartamentos'"
+                      [attr.aria-expanded]="aberto() === 'apartamentos'" aria-haspopup="true"
+                      (click)="alternar('apartamentos')">
+                Apartamentos <span class="submenu__seta" aria-hidden="true">▾</span>
+              </button>
+              @if (aberto() === 'apartamentos') {
+                <div class="submenu__lista">
+                  <a routerLink="/admin/apartamentos" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }">Dados</a>
+                  <a routerLink="/admin/apartamentos-valores" routerLinkActive="ativo">Valores</a>
+                  <a routerLink="/admin/apartamentos-medidas" routerLinkActive="ativo">Medidas</a>
+                  <a routerLink="/admin/apartamentos-itens" routerLinkActive="ativo">Itens emprestados</a>
+                </div>
+              }
+            </div>
+
+            <div class="submenu" [class.submenu--aberto]="aberto() === 'cadastros'">
+              <button type="button" class="menu__botao submenu__botao" [class.ativo]="grupoAtivo() === 'cadastros'"
+                      [attr.aria-expanded]="aberto() === 'cadastros'" aria-haspopup="true"
+                      (click)="alternar('cadastros')">
+                Cadastros
+                @if (pedidos.quantidade()) {
+                  <span class="contador" [title]="pedidos.quantidade() + ' pedido(s) de nova senha'">{{ pedidos.quantidade() }}</span>
+                }
+                <span class="submenu__seta" aria-hidden="true">▾</span>
+              </button>
+              @if (aberto() === 'cadastros') {
+                <div class="submenu__lista">
+                  <a routerLink="/admin/moradores" routerLinkActive="ativo">
+                    Moradores(as)
+                    @if (pedidos.quantidade()) {
+                      <span class="contador">{{ pedidos.quantidade() }}</span>
+                    }
+                  </a>
+                  <a routerLink="/admin/moradores-antigos" routerLinkActive="ativo">Moradores antigos</a>
+                  <a routerLink="/admin/wifi" routerLinkActive="ativo">Wi-Fi</a>
+                  <a routerLink="/admin/predio" routerLinkActive="ativo">Prédio</a>
+                  <a routerLink="/admin/administradores" routerLinkActive="ativo">Administradores</a>
+                </div>
+              }
+            </div>
+
+            <a routerLink="/admin/avisos" routerLinkActive="ativo">Avisos</a>
+          } @else {
+            <a routerLink="/historico-contas" routerLinkActive="ativo">Histórico de contas</a>
+            <a routerLink="/itens" routerLinkActive="ativo">Itens emprestados</a>
+          }
+
+          <span class="separador"></span>
+        }
+        <a routerLink="/trocar-senha" routerLinkActive="ativo">Trocar senha</a>
+        <button type="button" class="menu__botao" (click)="sair()">Sair</button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="ativo">Entrar</a>
+      }
+    </nav>
+  </div>
+</header>

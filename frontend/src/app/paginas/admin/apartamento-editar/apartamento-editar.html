@@ -1,0 +1,351 @@
+<div class="cabecalho-pagina">
+  <h1>Apartamento {{ apartamento()?.numero }}{{ secaoAtual() ? ' · ' + nomeDaSecao[secaoAtual()!] : '' }}</h1>
+  <p>
+    <a [routerLink]="voltarPara()">← Voltar para {{ secaoAtual() ? nomeDaSecao[secaoAtual()!] : 'apartamentos' }}</a>
+    @if (apartamento(); as apto) {
+      · <a routerLink="/admin/historico-contas" [queryParams]="{ apto: apto.id }">Ver histórico de contas</a>
+    }
+  </p>
+</div>
+
+@if (secaoAtual() !== 'itens') {
+<section class="cartao cartao--estreito">
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    @if (mostra('dados')) {
+    <div class="campo">
+      <label for="numero">Número</label>
+      <input type="text" id="numero" formControlName="numero">
+    </div>
+
+    <div class="campo">
+      <label for="descricao">Descrição</label>
+      <input type="text" id="descricao" formControlName="descricao">
+      <div class="dica">Opcional. Ex.: Térreo, fundos.</div>
+    </div>
+
+    <div class="campo">
+      <label for="qtd_moradores">Nº de moradores</label>
+      <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
+             placeholder="Ex.: 2 ou 1,5">
+      <div class="dica">
+        Quantas pessoas moram no apartamento. Quem fica metade do mês conta como 0,5.
+        Usado para dividir a conta de água.
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="instalacao_rge">Instalação RGE</label>
+      <input type="text" id="instalacao_rge" formControlName="instalacao_rge" inputmode="numeric">
+      <div class="dica">Número da instalação que aparece na conta de luz. Pode deixar para depois.</div>
+    </div>
+
+    <div class="campo">
+      <label for="instalacao_rge_anterior">UC anterior</label>
+      <input type="text" id="instalacao_rge_anterior" formControlName="instalacao_rge_anterior" inputmode="numeric">
+      <div class="dica">
+        Número antigo da instalação, de antes da troca. As contas antigas com esse número
+        também entram neste apartamento. Deixe vazio se a UC nunca mudou.
+      </div>
+    </div>
+
+    <div class="campo">
+      <label class="caixa-selecao">
+        <input type="checkbox" formControlName="divide_taxa_agua">
+        Divide a taxa de serviço da água
+      </label>
+      <div class="dica">
+        Desmarque se este apartamento não deve pagar parte da taxa de serviço (ex.: o condomínio).
+        O consumo de água continua sendo dividido pelo número de moradores.
+      </div>
+    </div>
+
+    }
+
+    @if (mostra('valores')) {
+    <h2 class="subtitulo-secao">Valores mensais</h2>
+    <p class="dica">
+      Cobrados todo mês quando você clica em "Gerar cobranças do mês", na página Contas.
+      Deixe vazio o que este apartamento não paga.
+    </p>
+
+    <h3 class="subtitulo-secao">Aluguel</h3>
+    @if (apartamento(); as ap) {
+      @if (ap.alugueis.length) {
+        <ul class="aluguel-historico">
+          @for (linha of alugueisVisiveis(); track linha.id) {
+            <li class="aluguel-historico__linha" [class.aluguel-historico__linha--anterior]="linha.situacao === 'anterior'">
+              <span>
+                <strong>{{ linha.valor ? (linha.valor | reais) : 'Sem aluguel' }}</strong>
+                <span class="dica"> · {{ linha.desde ? 'a partir de ' + (linha.desde | dataBr) : 'valor inicial (sem data)' }}</span>
+              </span>
+              <span class="aluguel-historico__acoes">
+                @switch (linha.situacao) {
+                  @case ('atual') { <span class="etiqueta etiqueta--sucesso">Atual</span> }
+                  @case ('futuro') { <span class="etiqueta etiqueta--alerta">Futuro</span> }
+                  @default { <span class="etiqueta etiqueta--neutra">Anterior</span> }
+                }
+                <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                        [attr.aria-label]="'Excluir o valor ' + (linha.valor | reais)" (click)="excluirAluguel(linha)">
+                  <app-icone nome="excluir" />
+                </button>
+              </span>
+            </li>
+          }
+        </ul>
+        @if (alugueisEncolhidos().length; as quantos) {
+          <details class="aluguel-historico__mais">
+            <summary>Valores mais antigos ({{ quantos }})</summary>
+            <ul class="aluguel-historico">
+              @for (linha of alugueisEncolhidos(); track linha.id) {
+                <li class="aluguel-historico__linha" [class.aluguel-historico__linha--anterior]="linha.situacao === 'anterior'">
+                  <span>
+                    <strong>{{ linha.valor ? (linha.valor | reais) : 'Sem aluguel' }}</strong>
+                    <span class="dica"> · {{ linha.desde ? 'a partir de ' + (linha.desde | dataBr) : 'valor inicial (sem data)' }}</span>
+                  </span>
+                  <span class="aluguel-historico__acoes">
+                    @switch (linha.situacao) {
+                      @case ('atual') { <span class="etiqueta etiqueta--sucesso">Atual</span> }
+                      @case ('futuro') { <span class="etiqueta etiqueta--alerta">Futuro</span> }
+                      @default { <span class="etiqueta etiqueta--neutra">Anterior</span> }
+                    }
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir o valor ' + (linha.valor | reais)" (click)="excluirAluguel(linha)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </span>
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      } @else {
+        <p class="dica">Sem aluguel cadastrado.</p>
+      }
+    }
+    <div class="linha-campos aluguel-novo">
+      <div class="campo">
+        <label for="novo_aluguel">Novo valor</label>
+        <input type="text" inputmode="decimal" id="novo_aluguel" [value]="novoAluguel()"
+               (input)="novoAluguel.set($any($event.target).value)" placeholder="Ex.: 1.200,00">
+      </div>
+      <div class="campo">
+        <label for="novo_aluguel_desde">A partir de (mês)</label>
+        <input type="month" id="novo_aluguel_desde" [value]="novoAluguelDesde()"
+               (input)="novoAluguelDesde.set($any($event.target).value)">
+      </div>
+    </div>
+    <p>
+      <button type="button" class="botao botao--pequeno botao--contorno" (click)="registrarAluguel()">Registrar valor</button>
+    </p>
+    <div class="dica dica--abaixo-da-linha">
+      As cobranças de cada mês usam o valor que vale naquele mês. Os valores antigos ficam guardados.
+      Só a administração vê.
+    </div>
+    @if (erroAluguel()) {
+      <div class="aviso aviso--erro">{{ erroAluguel() }}</div>
+    }
+
+    <div class="campo">
+      <label for="proximo_reajuste">Próximo reajuste</label>
+      <input type="date" id="proximo_reajuste" formControlName="proximo_reajuste">
+      <div class="dica">
+        Um mês antes, aparece um aviso nas Pendências até você registrar o novo valor ou clicar em "Já resolvi".
+        @if (apartamento()?.reajuste_resolvido && apartamento()?.proximo_reajuste) {
+          <strong>O aviso desta data já foi marcado como resolvido.</strong>
+        }
+      </div>
+    </div>
+
+    <div class="linha-campos">
+      <div class="campo">
+        <label for="valor_condominio">Condomínio</label>
+        <input type="text" inputmode="decimal" id="valor_condominio" formControlName="valor_condominio" placeholder="Ex.: 150,00">
+      </div>
+      <div class="campo">
+        <label for="valor_iptu">IPTU (parcela mensal)</label>
+        <input type="text" inputmode="decimal" id="valor_iptu" formControlName="valor_iptu" placeholder="Ex.: 45,00">
+      </div>
+    </div>
+
+    <div class="linha-campos">
+      <div class="campo">
+        <label for="valor_internet">Internet</label>
+        <input type="text" inputmode="decimal" id="valor_internet" formControlName="valor_internet" placeholder="Ex.: 60,00">
+      </div>
+      <div class="campo"></div>
+    </div>
+
+    }
+
+    @if (mostra('medidas')) {
+    <h2 class="subtitulo-secao">Medidas</h2>
+    <p class="dica">Em metros quadrados (m²), com até 3 casas depois da vírgula. Ex.: 12,5 ou 8,175.</p>
+
+    <div class="campo">
+      <label for="area_total_m2">Área total (m²)</label>
+      <input type="text" inputmode="decimal" id="area_total_m2" formControlName="area_total_m2" placeholder="Ex.: 45,5">
+    </div>
+
+    <div class="comodos">
+      <div class="comodos__titulo">Cômodos</div>
+      @for (comodo of comodos(); track $index; let i = $index) {
+        <div class="comodo" [class.comodo--sem]="!comodo.tem">
+          <label class="caixa-selecao comodo__nome">
+            <input type="checkbox" [checked]="comodo.tem" (change)="alterarComodo(i, { tem: marcadoNoCampo($event) })"
+                   [attr.aria-label]="'Tem ' + (comodo.nome || 'cômodo')">
+            @if (comodo.padrao) {
+              {{ comodo.nome }}
+            } @else {
+              <input type="text" class="comodo__nome-campo" [value]="comodo.nome" placeholder="Nome do cômodo"
+                     (input)="alterarComodo(i, { nome: valorDoCampo($event) })" aria-label="Nome do cômodo">
+            }
+          </label>
+          <input type="text" inputmode="decimal" class="comodo__area" [value]="comodo.area" placeholder="m²"
+                 [disabled]="!comodo.tem" (input)="alterarComodo(i, { area: valorDoCampo($event) })"
+                 [attr.aria-label]="'Área de ' + (comodo.nome || 'cômodo') + ' em m²'">
+          @if (!comodo.padrao) {
+            <button type="button" class="botao-icone botao-icone--perigo" title="Tirar este cômodo" aria-label="Tirar este cômodo"
+                    (click)="removerComodo(i)">
+              <app-icone nome="excluir" />
+            </button>
+          }
+        </div>
+      }
+      <div class="comodos__rodape">
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarComodo()">+ Outro cômodo</button>
+        <span class="dica">Soma dos cômodos: <strong>{{ somaComodos() | numeroBr: 3 }} m²</strong></span>
+      </div>
+    </div>
+
+    }
+
+    @if (mostra('dados')) {
+    <div class="campo">
+      <label class="caixa-selecao">
+        <input type="checkbox" formControlName="ativo">
+        Ativo
+      </label>
+      <div class="dica">Desmarque se o apartamento não estiver mais em uso. O histórico continua guardado.</div>
+    </div>
+
+    }
+
+    <div class="botoes">
+      <button type="submit" class="botao" [disabled]="salvando() || !apartamento()">Salvar</button>
+      <a [routerLink]="voltarPara()" class="botao botao--contorno">Cancelar</a>
+    </div>
+  </form>
+</section>
+}
+
+@if (mostra('itens') && apartamento(); as apto) {
+  <section class="cartao" id="itens">
+    <h2>Itens emprestados</h2>
+    <p class="dica">
+      Móveis, eletrodomésticos, modem e outros itens que ficam no apartamento.
+      A lista aparece no painel dos moradores(as).
+    </p>
+
+    @if (erroItem()) {
+      <div class="aviso aviso--erro">{{ erroItem() }}</div>
+    }
+
+    @if (apto.itens.length) {
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Detalhes</th>
+              <th>Entregue em</th>
+              <th></th>
+            </tr>
+          </thead>
+          @for (grupo of itensPorCategoria(); track grupo.categoria) {
+          <tbody>
+            <tr class="itens-categoria-linha"><th colspan="4" scope="colgroup">{{ grupo.categoria }}</th></tr>
+            @for (item of grupo.itens; track item.id) {
+              <tr [class.linha-editando]="itemEmEdicao()?.id === item.id">
+                <td><strong>{{ item.quantidade }}× {{ item.nome }}</strong></td>
+                <td data-rotulo="Detalhes">
+                  {{ item.descricao || (item.numero_serie ? '' : '–') }}
+                  @if (item.numero_serie) {
+                    <div class="dica">Nº de série: {{ item.numero_serie }}</div>
+                  }
+                </td>
+                <td data-rotulo="Entregue em">{{ item.data_entrega ? (item.data_entrega | dataBr) : '–' }}</td>
+                <td>
+                  <div class="acoes">
+                    <button type="button" class="botao-icone" title="Editar"
+                            [attr.aria-label]="'Editar ' + item.nome" (click)="editarItem(item)">
+                      <app-icone nome="editar" />
+                    </button>
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir ' + item.nome" (click)="excluirItem(item)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+          }
+        </table>
+      </div>
+    } @else {
+      <p class="vazio">Nenhum item emprestado cadastrado.</p>
+    }
+
+    <h3 class="subtitulo-secao" id="form-item">{{ itemEmEdicao() ? 'Editar item: ' + itemEmEdicao()!.nome : 'Adicionar item' }}</h3>
+
+    <form [formGroup]="formItem" (ngSubmit)="salvarItem()" class="form-item">
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="item_quantidade">Qtd.</label>
+          <input type="number" id="item_quantidade" formControlName="quantidade" min="1" max="999">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_nome">Item</label>
+          <input type="text" id="item_nome" formControlName="nome" placeholder="Ex.: Geladeira">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_tipo">Tipo</label>
+          <select id="item_tipo" formControlName="tipo">
+            @for (tipo of tipos(); track tipo.codigo) {
+              <option [value]="tipo.codigo">{{ tipo.nome }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="item_descricao">Detalhes</label>
+        <input type="text" id="item_descricao" formControlName="descricao" placeholder="Marca, modelo, cor, estado...">
+      </div>
+
+      <div class="linha-campos">
+        <div class="campo campo--largo">
+          <label for="item_serie">Nº de série</label>
+          <input type="text" id="item_serie" formControlName="numero_serie" placeholder="Opcional">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_data">Entregue em</label>
+          <input type="date" id="item_data" formControlName="data_entrega">
+        </div>
+      </div>
+
+      @if (itemEmEdicao()) {
+        <div class="acoes acoes--formulario">
+          <button type="submit" class="botao">Salvar alterações</button>
+          <button type="button" class="botao botao--contorno" (click)="cancelarEdicaoItem()">Cancelar</button>
+        </div>
+      } @else {
+        <button type="submit" class="botao">Adicionar item</button>
+      }
+    </form>
+  </section>
+}

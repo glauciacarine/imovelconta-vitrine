@@ -1,0 +1,147 @@
+# Contas de luz automáticas
+
+São dois scripts. Use o primeiro; o segundo fica de reserva.
+
+| Script | Como pega as contas |
+|---|---|
+| `baixar_contas_cpfl.py` | **Recomendado.** Entra na Agência Virtual da CPFL (você faz o login) e baixa as contas de **todas as UCs** sozinho |
+| `buscar_contas_luz.py` | Pelos e-mails da CPFL (anexo, ou modo guiado pelo link) |
+
+Os dois usam o mesmo `config.ini` e o mesmo registro: uma conta baixada por um não é baixada pelo outro.
+
+## baixar_contas_cpfl.py (Agência Virtual)
+
+```powershell
+python baixar_contas_cpfl.py --listar          # só mostra as UCs do seu login
+python baixar_contas_cpfl.py                   # baixa as contas do mês passado
+python baixar_contas_cpfl.py --mes 2026-11     # baixa as de um mês
+python baixar_contas_cpfl.py --enviar          # baixa e envia ao ImovelConta
+```
+
+1. O Chrome abre no site da CPFL. **Você faz o login** (e-mail, senha e a verificação, se aparecer).
+2. O script passa por todas as UCs ("Trocar Unidade Consumidora"), abre "Débito e segunda via"
+   e baixa a conta completa do mês, paga ou em aberto.
+3. Confere se o PDF é da UC e do mês certos e salva como `UC 123456789012 - 2026-11.pdf`.
+
+O Chrome do script tem um perfil próprio (`perfil-cpfl`): o site pode lembrar o login nos próximos
+meses. Para não baixar alguma UC (por exemplo, a da sua casa), coloque o número em `[cpfl] ignorar`
+no `config.ini`. Se algo der errado numa UC, ele segue para a próxima e salva uma imagem em `erros`.
+
+## buscar_contas_luz.py (e-mails)
+
+Este script encontra as contas da concessionária de energia nos seus e-mails, salva os PDFs
+numa pasta (uma subpasta por mês) e, se você quiser, envia tudo para o ImovelConta. Lá, cada
+conta é ligada ao apartamento certo pelo número da instalação (UC).
+
+## Como funciona
+
+- Se a conta vier **anexada** ao e-mail, ele salva o anexo sozinho.
+- Se vier com o botão **"Acesse sua conta"** (modo guiado), ele abre a conta no **seu Chrome
+  de sempre**. Você:
+  1. clica em **Acesse sua conta**;
+  2. digita os **4 primeiros dígitos do CPF** do titular (o script mostra qual);
+  3. clica em **Veja sua conta** (se o PDF abrir numa aba, clique no ícone de baixar).
+
+  O script percebe o PDF novo na pasta **Downloads**, confere se é da UC certa, guarda na pasta
+  do mês com o nome da UC e abre a próxima conta.
+- O site usa o reCAPTCHA do Google, por isso quem acessa a conta é você, e não um robô.
+- O mês da conta vem do próprio e-mail ("Mês de referência").
+- A mesma conta (mesma UC e mês) só é baixada uma vez, venha direto da concessionária ou encaminhada.
+- Só **lê** os e-mails: não apaga nem marca nada como lido.
+
+## Arquivos
+
+| Arquivo | Para quê |
+|---|---|
+| `buscar_contas_luz.py` | o script |
+| `config.exemplo.ini` | modelo da configuração |
+| `config.ini` | a sua configuração, **com senhas**. Fica só no notebook |
+
+## Como usar
+
+```powershell
+python buscar_contas_luz.py --listar     # só mostra os e-mails encontrados
+python buscar_contas_luz.py              # baixa as contas novas
+python buscar_contas_luz.py --enviar     # baixa e envia ao ImovelConta
+python buscar_contas_luz.py --enviar --mes 2026-11
+```
+
+## Conta de água (CORSAN)
+
+`baixar_conta_agua.py` baixa a conta de água do mês na área do cliente da CORSAN.
+Com `--enviar`, também lança a conta no ImovelConta (depois de mostrar a divisão e você
+confirmar) e manda se ela está paga.
+
+```
+python baixar_conta_agua.py --mes 2026-11
+```
+
+1. Abre o Chrome (perfil próprio, pasta `perfil-corsan`). Você faz o login: CPF/CNPJ e
+   matrícula, login e senha, e o código de verificação que chega por e-mail.
+2. O script abre "2ª Via da Fatura" > "Veja seu histórico de faturas", acha o cartão do
+   mês (ex.: "NOVEMBRO/26") e baixa o PDF.
+3. Salva como `Agua - 2026-11.pdf` direto na pasta (`[corsan] pasta` no config.ini, ou
+   `contasCORSAN` ao lado da pasta das contas de luz). Se você apagar o PDF, ele baixa de novo.
+
+## Conferir se as contas estão pagas
+
+O ImovelConta mostra um selo **Paga**, **Em aberto** ou **Em atraso** em cada conta de luz e
+de água. Quem manda essa situação são os scripts, com `--enviar`. A conta do mês precisa
+já estar lançada no ImovelConta.
+
+**Luz (as 11 UCs):** não baixa nada, só confere.
+
+```
+python conferir_contas_cpfl.py --mes 2026-11 --enviar
+```
+
+Mostra a situação de cada UC no terminal, salva a planilha `situacao-luz 2026-11.csv` e,
+com `--enviar`, manda ao ImovelConta (o apartamento é achado pelo número da instalação).
+
+**Água:** o mesmo script que baixa a conta também lê a situação do cartão do mês.
+Se o PDF já foi baixado, ele só confere.
+
+```
+python baixar_conta_agua.py --mes 2026-11 --enviar
+```
+
+Boa hora para conferir: alguns dias depois do vencimento, para o pagamento já aparecer no site.
+
+## Atalho na Área de Trabalho (sem VS Code)
+
+`Contas.bat` abre o menu `menu-contas.ps1`:
+
+1. baixar as contas de luz e mandar ao ImovelConta (o apartamento é achado pela UC);
+2. conferir se as contas de luz estão pagas e mandar a situação ao ImovelConta;
+3. baixar a conta de água, lançar no ImovelConta (mostra a divisão e pede confirmação;
+   a fatura de novembro entra na cobrança de dezembro) e mandar a situação;
+4. abrir a pasta das contas. Ele usa o Python do projeto
+(`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
+
+Para criar o atalho na Área de Trabalho, rode uma vez no PowerShell, nesta pasta:
+
+```
+$atalho = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\ImovelConta - Contas.lnk")
+$atalho.TargetPath = "$PWD\Contas.bat"
+$atalho.WorkingDirectory = "$PWD"
+$atalho.IconLocation = "$PWD\imovelconta.ico"
+$atalho.Save()
+```
+
+## Usar em outro computador
+
+O código vem do GitHub; o `config.ini` (com senhas) **não**: copie do notebook por um pen drive.
+
+1. Instale o **Python** (python.org, marque "Add python.exe to PATH"), o **Git** e o **Google Chrome**.
+2. No PowerShell, na pasta onde quer guardar (ex.: Documentos):
+   ```
+   git clone <endereço do seu repositório da automação> automacao-contas
+   cd automacao-contas
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+3. Copie o `config.ini` do notebook para esta pasta e ajuste as pastas dele (`pasta =`) para este computador.
+4. Crie o atalho (comando da seção acima, nesta pasta).
+5. Na primeira vez, o Chrome abre sem login: entre nos sites da RGE e da CORSAN normalmente.
+
+Para atualizar depois: `git pull` nesta pasta.

@@ -1,0 +1,57 @@
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+@if (dados(); as painel) {
+  @if (visualizando()) {
+    <div class="aviso aviso--alerta faixa-visualizacao">
+      <span>
+        Você está vendo os itens emprestados de <strong>{{ painel.usuario.nome }}</strong> do jeito que aparecem para essa pessoa.
+      </span>
+      <span class="faixa-visualizacao__botoes">
+        <a [routerLink]="['/admin/moradores', id(), 'painel']" class="botao botao--pequeno botao--contorno">Ver painel</a>
+        <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
+      </span>
+    </div>
+  }
+
+  <div class="cabecalho-pagina">
+    <h1>Itens emprestados</h1>
+    <p>Itens do prédio que estão com você e devem ser devolvidos ao sair.</p>
+  </div>
+
+  <section class="cartao">
+    @if (apartamentosComItens().length) {
+        @for (apartamento of apartamentosComItens(); track apartamento.id) {
+          @if (variosApartamentos()) {
+            <h3 class="subtitulo-secao">Apartamento {{ apartamento.numero }}</h3>
+          }
+          @for (grupo of porCategoria(apartamento.itens); track grupo.categoria) {
+            <h4 class="itens-categoria">{{ grupo.categoria }}</h4>
+            <ul class="lista-itens">
+              @for (item of grupo.itens; track $index) {
+                <li>
+                  <strong>{{ item.quantidade }}× {{ item.nome }}</strong>
+                  @if (item.descricao || item.numero_serie) {
+                    <span class="dica">
+                      @if (item.descricao) {
+                        {{ item.descricao }}
+                      }
+                      @if (item.descricao && item.numero_serie) {
+                        ·
+                      }
+                      @if (item.numero_serie) {
+                        Nº de série {{ item.numero_serie }}
+                      }
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+    } @else {
+      <p class="vazio">Nenhum item emprestado no seu apartamento.</p>
+    }
+  </section>
+}

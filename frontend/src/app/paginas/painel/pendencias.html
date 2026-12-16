@@ -1,0 +1,157 @@
+<section class="cartao pendencias">
+  <h2>Pendências</h2>
+
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  @if (carregando()) {
+    <p class="vazio">Carregando…</p>
+  } @else if (nada()) {
+    <p class="vazio">Nada pendente. Tudo pago e tudo lançado. 🎉</p>
+  } @else {
+    @if (tarefas().length) {
+      <h3 class="pendencias__titulo">A fazer em {{ mesDaVez | mesBr }}</h3>
+      <ul class="pendencias__tarefas">
+        @for (tarefa of tarefas(); track tarefa) {
+          <li>{{ tarefa }}</li>
+        }
+      </ul>
+      <p><a routerLink="/admin/contas" class="botao botao--pequeno botao--contorno">Ir para Contas do mês</a></p>
+    }
+
+    @if (reajustes().length) {
+      <h3 class="pendencias__titulo">Reajuste de aluguel</h3>
+      <ul class="pendencias__tarefas pendencias__reajustes">
+        @for (aviso of reajustes(); track aviso.apartamento_id) {
+          <li>
+            <span>
+              Apto <strong>{{ aviso.numero }}</strong>: reajustar o aluguel em {{ aviso.data | dataBr }}
+              @if (aviso.valor_atual) {
+                <span class="dica">· valor atual {{ aviso.valor_atual | reais }}</span>
+              }
+            </span>
+            <span class="pendencias__botoes">
+              <a [routerLink]="['/admin/apartamentos', aviso.apartamento_id]" [queryParams]="{ secao: 'valores' }" class="botao botao--pequeno botao--contorno">Registrar valor</a>
+              <button type="button" class="botao botao--pequeno botao--contorno" (click)="reajusteResolvido(aviso)">Já resolvi</button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (pedidos.quantidade()) {
+      <h3 class="pendencias__titulo">Pedidos de nova senha</h3>
+      <ul class="pendencias__tarefas">
+        @for (pedido of pedidos.pendentes(); track pedido.id) {
+          <li>
+            {{ pedido.nome }}
+            @if (pedido.apartamento_numero) {
+              <span class="dica">· apto {{ pedido.apartamento_numero }}</span>
+            }
+          </li>
+        }
+      </ul>
+      <p><a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Ir para Moradores(as)</a></p>
+    }
+
+    @if (mesesEmAberto().length) {
+      <h3 class="pendencias__titulo">
+        Cobranças do mês em aberto
+        <span class="dica">· falta receber {{ faltaMes() | reais }}</span>
+      </h3>
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-compacta">
+          <thead>
+            <tr><th>Mês</th><th>Apto</th><th>Cobrança</th><th>Falta</th><th>Vencimento</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (item of mesesEmAberto(); track item.referencia + item.apartamentoId) {
+              <tr>
+                <td data-rotulo="Mês">{{ item.referencia | mesBr }}</td>
+                <td data-rotulo="Apto"><strong>{{ item.apartamento }}</strong></td>
+                <td data-rotulo="Cobrança">{{ item.total | reais }}</td>
+                <td data-rotulo="Falta"><strong>{{ item.falta | reais }}</strong></td>
+                <td data-rotulo="Vencimento">
+                  {{ item.vencimento | dataBr }}
+                  @if (item.vencida) {
+                    <span class="etiqueta etiqueta--erro">Vencida</span>
+                  }
+                </td>
+                <td>
+                  <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarMes(item)">Marcar paga</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (concessionariaEmAtraso().length) {
+      <h3 class="pendencias__titulo">
+        Contas de luz e água não pagas
+        <span class="dica">· conferidas no site da RGE e da CORSAN</span>
+      </h3>
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-compacta">
+          <thead>
+            <tr><th>Mês</th><th>Conta</th><th>Valor</th><th>Vencimento</th><th>Conferido em</th></tr>
+          </thead>
+          <tbody>
+            @for (conta of concessionariaEmAtraso(); track conta.id) {
+              <tr>
+                <td data-rotulo="Mês">{{ conta.referencia | mesBr }}</td>
+                <td data-rotulo="Conta">
+                  <strong>{{ conta.tipo === 'energia' ? 'Luz · apto ' + conta.apartamento_numero : 'Água (CORSAN)' }}</strong>
+                </td>
+                <td data-rotulo="Valor" class="valor-contas">{{ conta.valor_total ? (conta.valor_total | reais) : '–' }}</td>
+                <td data-rotulo="Vencimento">
+                  {{ (conta.situacao_vencimento ?? conta.vencimento) | dataBr }}
+                  @if (conta.situacao === 'atraso') {
+                    <span class="etiqueta etiqueta--erro">Em atraso</span>
+                  } @else {
+                    <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                  }
+                </td>
+                <td data-rotulo="Conferido em">{{ conta.situacao_conferida_em | dataBr }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (internetEmAberto().length) {
+      <h3 class="pendencias__titulo">
+        Internet em aberto
+        <span class="dica">· falta receber {{ faltaInternet() | reais }}</span>
+      </h3>
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-compacta">
+          <thead>
+            <tr><th>Mês</th><th>Apto</th><th>Valor</th><th>Vencimento</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (item of internetEmAberto(); track item.cobranca.id) {
+              <tr>
+                <td data-rotulo="Mês">{{ item.referencia | mesBr }}</td>
+                <td data-rotulo="Apto"><strong>{{ item.cobranca.apartamento_numero }}</strong></td>
+                <td data-rotulo="Valor">{{ item.cobranca.valor | reais }}</td>
+                <td data-rotulo="Vencimento">
+                  {{ item.vencimento | dataBr }}
+                  @if (item.vencida) {
+                    <span class="etiqueta etiqueta--erro">Vencida</span>
+                  }
+                </td>
+                <td>
+                  <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarInternet(item)">Marcar paga</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

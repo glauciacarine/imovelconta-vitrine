@@ -1,0 +1,43 @@
+<div class="cabecalho-pagina">
+  @if (auth.precisaTrocarSenha()) {
+    <h1>Crie a sua senha</h1>
+    <p>Você entrou com uma senha provisória. Para continuar, escolha uma senha só sua, com pelo menos 8 caracteres.</p>
+  } @else {
+    <h1>Trocar senha</h1>
+    <p>Escolha uma senha só sua, com pelo menos 8 caracteres.</p>
+  }
+</div>
+
+<section class="cartao cartao--estreito">
+  @if (sucesso()) {
+    <div class="aviso aviso--sucesso">Senha alterada! Use a nova senha na próxima vez que entrar.</div>
+  }
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <div class="campo">
+      <label for="senha_atual">{{ auth.precisaTrocarSenha() ? 'Senha provisória' : 'Senha atual' }}</label>
+      <input type="password" id="senha_atual" formControlName="senha_atual" autocomplete="current-password">
+      @if (!auth.precisaTrocarSenha()) {
+        <div class="dica">Se você recebeu uma senha provisória da administração, digite ela aqui.</div>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="nova_senha">Nova senha</label>
+      <input type="password" id="nova_senha" formControlName="nova_senha" autocomplete="new-password">
+    </div>
+
+    <div class="campo">
+      <label for="confirmacao">Repita a nova senha</label>
+      <input type="password" id="confirmacao" formControlName="confirmacao" autocomplete="new-password"
+             [class.ng-invalid]="form.hasError('senhasDiferentes')">
+    </div>
+
+    <button type="submit" class="botao" [disabled]="enviando()">
+      {{ enviando() ? 'Salvando...' : (auth.precisaTrocarSenha() ? 'Criar senha e continuar' : 'Trocar senha') }}
+    </button>
+  </form>
+</section>

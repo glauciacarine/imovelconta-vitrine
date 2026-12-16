@@ -1,0 +1,119 @@
+<div class="cabecalho-pagina">
+  <h1>Administradores</h1>
+  <p>Todos os administradores têm os mesmos poderes no sistema. Dê esse acesso só a quem você confia.</p>
+</div>
+
+@if (senhaGerada(); as gerada) {
+  <app-senha-gerada [nome]="gerada.nome" [senha]="gerada.senha" />
+}
+
+<div class="grade">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Situação</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (administradora of administradoras(); track administradora.id) {
+            <tr>
+              <td>
+                <strong>{{ administradora.nome }}</strong>
+                @if (administradora.e_voce) {
+                  <span class="etiqueta etiqueta--destaque">Você</span>
+                }
+                @if (administradora.trocar_senha) {
+                  <span class="etiqueta etiqueta--neutra" title="Ainda não criou a própria senha">Senha provisória</span>
+                }
+                <div class="dica">
+                  {{ administradora.email || 'sem e-mail' }}
+                  @if (administradora.login) {
+                    · usuário: {{ administradora.login }}
+                  }
+                </div>
+              </td>
+              <td>
+                @if (administradora.ativo) {
+                  <span class="etiqueta etiqueta--sucesso">Ativo</span>
+                } @else {
+                  <span class="etiqueta etiqueta--neutra">Inativo</span>
+                }
+              </td>
+              <td>
+                <div class="acoes">
+                  <button type="button" class="botao-icone" title="Editar"
+                          [attr.aria-label]="'Editar ' + administradora.nome" (click)="editar(administradora)">
+                    <app-icone nome="editar" />
+                  </button>
+                  @if (!administradora.e_voce) {
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="novaSenha(administradora)">
+                      Nova senha
+                    </button>
+                    @if (administradora.ativo) {
+                      <button type="button" class="botao botao--pequeno botao--perigo" (click)="alternar(administradora)">
+                        Desativar
+                      </button>
+                    } @else {
+                      <button type="button" class="botao botao--pequeno botao--contorno" (click)="alternar(administradora)">
+                        Reativar
+                      </button>
+                    }
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>{{ editando() ? 'Editar administrador' : 'Novo administrador' }}</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="salvar()">
+      <div class="campo">
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" formControlName="nome" maxlength="100">
+      </div>
+
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" formControlName="email" maxlength="150">
+      </div>
+
+      <div class="campo">
+        <label for="login">Usuário (opcional)</label>
+        <input type="text" id="login" formControlName="login" maxlength="30" placeholder="Ex.: ana.souza">
+        <div class="dica">Para entrar sem digitar o e-mail. Preencha o e-mail ou o usuário.</div>
+      </div>
+
+      @if (!editando()) {
+        <p class="dica">
+          O sistema cria uma senha provisória. No primeiro acesso, a pessoa é obrigada a criar a própria senha.
+        </p>
+      }
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="salvando()">
+          {{ editando() ? 'Salvar' : 'Criar administrador' }}
+        </button>
+        @if (editando()) {
+          <button type="button" class="botao botao--contorno" (click)="cancelarEdicao()">Cancelar</button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,112 @@
+<div class="cabecalho-pagina">
+  <h1>Wi-Fi</h1>
+  <p>Cadastre as redes do prédio e marque os apartamentos que usam cada uma. Quem mora neles vê a rede e a senha no painel.</p>
+</div>
+
+<div class="grade grade--formulario-largo">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (redes().length) {
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Rede</th>
+              <th>Senha</th>
+              <th>Apartamentos</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (rede of redes(); track rede.id) {
+              <tr>
+                <td><strong>{{ rede.nome }}</strong></td>
+                <td class="wifi__senha">{{ rede.senha || '–' }}</td>
+                <td>
+                  @if (rede.apartamentos.length) {
+                    <div class="chips">
+                      @for (apartamento of rede.apartamentos; track apartamento.id) {
+                        <span class="etiqueta etiqueta--neutra">{{ apartamento.numero }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="dica">Nenhum</span>
+                  }
+                </td>
+                <td>
+                  <div class="acoes">
+                    <button type="button" class="botao-icone" title="Editar"
+                            [attr.aria-label]="'Editar a rede ' + rede.nome" (click)="editar(rede)">
+                      <app-icone nome="editar" />
+                    </button>
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir a rede ' + rede.nome" (click)="excluir(rede)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!erroLista()) {
+      <p class="vazio">Nenhuma rede cadastrada.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>{{ editando() ? 'Editar rede' : 'Nova rede' }}</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+    @if (salvo()) {
+      <div class="aviso aviso--sucesso">Rede salva.</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="salvar()">
+      <div class="campo">
+        <label for="nome">Nome da rede</label>
+        <input type="text" id="nome" formControlName="nome" maxlength="100" autocomplete="off">
+      </div>
+
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input type="text" id="senha" formControlName="senha" maxlength="100" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="campo">
+        <label>Apartamentos que usam esta rede</label>
+        @if (opcoes().length) {
+          <div class="grade-apartamentos">
+            @for (apartamento of opcoes(); track apartamento.id) {
+              <label>
+                <input type="checkbox" [checked]="marcado(apartamento.id)" (change)="alternarApartamento(apartamento.id)">
+                {{ apartamento.numero }}
+              </label>
+            }
+          </div>
+          <div class="botoes">
+            <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarTodos()">Marcar todos</button>
+            <button type="button" class="botao botao--pequeno botao--contorno" (click)="desmarcarTodos()">Desmarcar todos</button>
+          </div>
+        } @else {
+          <p class="dica">Nenhum apartamento ativo cadastrado.</p>
+        }
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="salvando()">
+          {{ editando() ? 'Salvar' : 'Cadastrar rede' }}
+        </button>
+        @if (editando()) {
+          <button type="button" class="botao botao--contorno" (click)="cancelar()">Cancelar</button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,152 @@
+<div class="cabecalho-pagina">
+  <h1>Acerto de saída{{ acerto() ? ': ' + acerto()!.morador_nome : '' }}</h1>
+  <p>
+    <a [routerLink]="['/admin/moradores', id()]">← Voltar para o cadastro</a>
+    · <a routerLink="/admin/moradores-antigos">Moradores antigos</a>
+  </p>
+</div>
+
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+@if (acerto(); as a) {
+  <section class="cartao cartao--estreito">
+    <p>
+      Apto <strong>{{ a.apartamento_numero ?? '–' }}</strong>
+      @if (a.data_saida) { · saída em <strong>{{ a.data_saida | dataBr }}</strong> }
+      @if (a.salvo && encerrado()) {
+        <span class="etiqueta etiqueta--sucesso">Salvo</span>
+      } @else if (a.salvo) {
+        <span class="etiqueta etiqueta--sucesso">Salvo: a pessoa vê no painel</span>
+      } @else {
+        <span class="etiqueta etiqueta--neutra">Ainda não salvo</span>
+      }
+    </p>
+    <p class="dica">
+      A data de saída vem do cadastro (seção Mudança). Os valores do mês vêm do cadastro do apartamento:
+      confira e ajuste se precisar.
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="calcular()">
+      <h2 class="subtitulo-secao">Valores do mês</h2>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="aluguel">Aluguel (R$)</label>
+          <input type="text" inputmode="decimal" id="aluguel" formControlName="aluguel" placeholder="0,00">
+        </div>
+        <div class="campo">
+          <label for="iptu">IPTU (R$)</label>
+          <input type="text" inputmode="decimal" id="iptu" formControlName="iptu" placeholder="0,00">
+        </div>
+      </div>
+      <div class="dica dica--abaixo-da-linha">Aluguel, condomínio e IPTU são pagos adiantado: os dias não morados são devolvidos (o mês conta como 30 dias).</div>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="internet">Internet (R$)</label>
+          <input type="text" inputmode="decimal" id="internet" formControlName="internet" placeholder="0,00">
+        </div>
+        <div class="campo">
+          <label for="condominio">Condomínio (R$)</label>
+          <input type="text" inputmode="decimal" id="condominio" formControlName="condominio" placeholder="0,00">
+        </div>
+      </div>
+      <div class="campo">
+        <label for="agua">Água remanescente (R$)</label>
+        <input type="text" inputmode="decimal" id="agua" formControlName="agua" placeholder="0,00">
+        <div class="dica">
+          A água dos dias morados depois da última conta. Entra inteira, sem proporção
+          (a água da última conta já foi gasta e cobrada). A internet é cobrada pelos dias morados.
+        </div>
+      </div>
+
+      <h2 class="subtitulo-secao">Luz (regra de 3)</h2>
+      <p class="dica">No mês anterior (a última conta da RGE):</p>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="kwh_ultima_conta">Foi gasto (kWh)</label>
+          <input type="text" inputmode="decimal" id="kwh_ultima_conta" formControlName="kwh_ultima_conta" placeholder="Ex.: 200">
+        </div>
+        <div class="campo">
+          <label for="valor_ultima_conta">E deu (R$)</label>
+          <input type="text" inputmode="decimal" id="valor_ultima_conta" formControlName="valor_ultima_conta" placeholder="Ex.: 180,00">
+        </div>
+      </div>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="leitura_ultima_conta">Leitura da luz do mês anterior</label>
+          <input type="text" inputmode="decimal" id="leitura_ultima_conta" formControlName="leitura_ultima_conta" placeholder="Ex.: 12000">
+        </div>
+        <div class="campo">
+          <label for="leitura_saida">Leitura da luz do mês atual (na saída)</label>
+          <input type="text" inputmode="decimal" id="leitura_saida" formControlName="leitura_saida" placeholder="Ex.: 12100">
+        </div>
+      </div>
+      <div class="regra-de-3">
+        <div>Quantidade gasta = <strong>{{ kwhGastos() === null ? '–' : (kwhGastos() | numeroBr: 3) + ' kWh' }}</strong></div>
+        <div>R$ gastos de luz = <strong>{{ reaisDeLuz() === null ? '–' : (reaisDeLuz() | reais) }}</strong></div>
+        <div class="dica">Quantidade gasta × valor da conta ÷ kWh da conta. A leitura na saída fica guardada no cadastro.</div>
+      </div>
+
+      <h2 class="subtitulo-secao">Outros itens</h2>
+      <p class="dica">Pintura, mão de obra, limpeza, danos (a cobrar) ou descontos (a devolver).</p>
+      <div formArrayName="itens" class="acerto-itens">
+        @for (item of itens.controls; track item; let i = $index) {
+          <div class="acerto-item" [formGroupName]="i">
+            <input type="text" formControlName="descricao" placeholder="Descrição" [attr.aria-label]="'Descrição do item ' + (i + 1)">
+            <input type="text" inputmode="decimal" formControlName="valor" placeholder="R$ 0,00" [attr.aria-label]="'Valor do item ' + (i + 1)">
+            <select formControlName="devolver" [attr.aria-label]="'Cobrar ou devolver o item ' + (i + 1)">
+              <option [ngValue]="false">Cobrar</option>
+              <option [ngValue]="true">Devolver</option>
+            </select>
+            <button type="button" class="botao-icone botao-icone--perigo" title="Remover" (click)="removerItem(i)"
+                    [attr.aria-label]="'Remover o item ' + (i + 1)">
+              <app-icone nome="excluir" />
+            </button>
+          </div>
+        }
+      </div>
+      <div class="acerto-atalhos">
+        @for (nome of itensComuns; track nome) {
+          <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarItem(nome)">+ {{ nome }}</button>
+        }
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarItem()">+ Outro item</button>
+      </div>
+
+      <div class="campo">
+        <label for="observacao">Observação (aparece para a pessoa)</label>
+        <textarea id="observacao" rows="3" formControlName="observacao"></textarea>
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao botao--contorno" [disabled]="ocupado()">Calcular</button>
+        <button type="button" class="botao" [disabled]="ocupado()" (click)="salvar()">Salvar</button>
+        @if (a.salvo) {
+          <button type="button" class="botao botao--perigo" [disabled]="ocupado()" (click)="excluir()">Excluir acerto</button>
+        }
+      </div>
+      @if (encerrado()) {
+        <p class="dica">
+          "Calcular" só mostra o resultado. "Salvar" guarda o acerto. O acesso desta pessoa já foi encerrado
+          (dia seguinte à saída): use "Imprimir ou salvar PDF" para enviar o acerto.
+        </p>
+      } @else {
+        <p class="dica">
+          "Calcular" só mostra o resultado. "Salvar" guarda e a pessoa passa a ver no painel dela até a data de saída.
+          Depois disso, use "Imprimir ou salvar PDF" para enviar.
+        </p>
+      }
+    </form>
+  </section>
+
+  <section class="cartao cartao--estreito acerto-impressao" id="resultado-acerto">
+    <div class="acerto-resultado__topo">
+      <h2>Resultado</h2>
+      <button type="button" class="botao botao--pequeno botao--contorno nao-imprimir" (click)="imprimir()">Imprimir ou salvar PDF</button>
+    </div>
+    <p class="so-imprimir">
+      <strong>Acerto de saída: {{ a.morador_nome }}</strong> · Apto {{ a.apartamento_numero ?? '–' }}
+    </p>
+    <app-acerto-resumo [acerto]="a" />
+  </section>
+}

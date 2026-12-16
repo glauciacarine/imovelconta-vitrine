@@ -1,0 +1,120 @@
+<div class="cabecalho-pagina">
+  <h1>Editar {{ morador()?.nome }}</h1>
+  <p><a routerLink="/admin/moradores">← Voltar para moradores(as)</a></p>
+</div>
+
+<section class="cartao cartao--estreito">
+  @if (senhaGerada(); as senha) {
+    <app-senha-gerada [nome]="morador()?.nome ?? ''" [senha]="senha" />
+  }
+
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <div class="campo">
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" formControlName="nome">
+    </div>
+
+    <div class="campo">
+      <label for="email">E-mail</label>
+      <input type="email" id="email" formControlName="email">
+    </div>
+
+    <div class="campo">
+      <label for="login">Usuário</label>
+      <input type="text" id="login" formControlName="login" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div class="campo">
+      <label for="senha">Nova senha</label>
+      <input type="text" id="senha" formControlName="senha" autocomplete="off">
+      <div class="dica">
+        Deixe em branco para manter a senha atual. Se preencher, a pessoa vai ter que
+        criar uma senha própria no próximo acesso.
+      </div>
+      @if (morador() && !morador()!.administrador) {
+        <button type="button" class="botao botao--pequeno botao--contorno gerar-senha" (click)="gerarSenha()">
+          Gerar senha provisória
+        </button>
+        @if (morador()!.trocar_senha) {
+          <div class="dica">Esta pessoa ainda está com senha provisória.</div>
+        }
+      }
+    </div>
+
+    <div class="campo">
+      <label for="apartamento_id">Apartamento</label>
+      <select id="apartamento_id" formControlName="apartamento_id">
+        <option [ngValue]="null">Nenhum</option>
+        @for (apartamento of apartamentosEmOrdem(); track apartamento.id) {
+          <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="campo">
+      <label class="caixa-selecao">
+        <input type="checkbox" formControlName="principal">
+        Responsável pelo apartamento
+      </label>
+    </div>
+
+    @if (form.controls.principal.value) {
+      <h2 class="subtitulo-secao">Mudança</h2>
+      <p class="dica">Só a administração vê (a leitura de saída aparece também no acerto de saída). A leitura é o número do relógio de luz, em kWh.</p>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="data_chegada">Chegada</label>
+          <input type="date" id="data_chegada" formControlName="data_chegada">
+        </div>
+        <div class="campo">
+          <label for="leitura_luz_chegada">Relógio de luz na chegada</label>
+          <input type="text" inputmode="decimal" id="leitura_luz_chegada" formControlName="leitura_luz_chegada" placeholder="Ex.: 12345">
+        </div>
+      </div>
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="data_saida">Saída</label>
+          <input type="date" id="data_saida" formControlName="data_saida">
+        </div>
+        <div class="campo">
+          <label for="leitura_luz_saida">Relógio de luz na saída</label>
+          <input type="text" inputmode="decimal" id="leitura_luz_saida" formControlName="leitura_luz_saida" placeholder="Ex.: 12890">
+        </div>
+      </div>
+      <div class="dica dica--abaixo-da-linha">
+        A saída fica em branco enquanto a pessoa mora no apartamento. O acesso ao sistema acaba no dia seguinte à
+        data de saída; para devolver o acesso, apague a data.
+      </div>
+      @if (morador()?.data_saida) {
+        <p>
+          <a [routerLink]="['/admin/moradores', id(), 'acerto']" class="botao botao--pequeno botao--contorno">Acerto de saída</a>
+        </p>
+      }
+    }
+
+    <div class="campo">
+      <label for="qtd_moradores">Pessoas no apartamento</label>
+      <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
+             placeholder="Ex.: 2 ou 1,5">
+      <div class="dica">Quantas pessoas moram lá, contando todas. Em branco, mantém o número atual.</div>
+    </div>
+
+    @if (!morador()?.administrador) {
+      <div class="campo">
+        <label class="caixa-selecao">
+          <input type="checkbox" formControlName="ativo">
+          Ativo(a)
+        </label>
+      </div>
+    }
+
+    <div class="botoes">
+      <button type="submit" class="botao" [disabled]="salvando() || !morador()">Salvar</button>
+      <a routerLink="/admin/moradores" class="botao botao--contorno">Cancelar</a>
+    </div>
+  </form>
+</section>

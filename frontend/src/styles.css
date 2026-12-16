@@ -1,0 +1,1164 @@
+/* Estilos globais do front-end Angular.
+   A primeira parte é a mesma do site em Python (app/static/css/estilo.css),
+   para as duas versões terem o mesmo visual. */
+
+/* ==========================================================
+   ImovelConta – estilos
+   ========================================================== */
+
+:root {
+    --cor-primaria: #1f5f5b;
+    --cor-primaria-escura: #164744;
+    --cor-primaria-clara: #e3efed;
+    --cor-escura: #143f3d;
+    --cor-destaque: #c9a35b;
+    --cor-fundo: #f6f4ef;
+    --cor-cartao: #ffffff;
+    --cor-texto: #1f2a2e;
+    --cor-texto-suave: #5f6b70;
+    --cor-borda: #e2ded5;
+
+    --cor-sucesso: #2f7d4f;
+    --cor-sucesso-fundo: #e4f3ea;
+    --cor-alerta: #9a6400;
+    --cor-alerta-fundo: #fbf0d9;
+    --cor-erro: #b3261e;
+    --cor-erro-fundo: #fbe7e5;
+
+    --raio: 10px;
+    --sombra: 0 1px 2px rgba(31, 42, 46, 0.06), 0 4px 16px rgba(31, 42, 46, 0.06);
+    --fonte: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--cor-fundo);
+    color: var(--cor-texto);
+    font-family: var(--fonte);
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+a { color: var(--cor-primaria); }
+
+h1, h2, h3 { line-height: 1.25; margin: 0 0 0.5em; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+
+/* ---------- Topo ---------- */
+
+.topo {
+    background: var(--cor-escura);
+    border-bottom: 3px solid var(--cor-destaque);
+    color: #fff;
+}
+
+.topo__conteudo {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 1.6rem;
+    letter-spacing: -0.3px;
+    line-height: 1;
+}
+
+.marca__destaque { color: var(--cor-destaque); }
+
+.marca svg { width: 52px; height: 52px; display: block; }
+
+.menu {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.menu a {
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.95rem;
+}
+
+.menu a:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.menu a.ativo {
+    color: #fff;
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--cor-destaque);
+    border-radius: 0;
+}
+.menu .separador { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.25); margin: 0 6px; }
+
+/* ---------- Conteúdo ---------- */
+
+.conteudo {
+    flex: 1;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 24px;
+}
+
+/* O Histórico tem tabelas largas: usa mais da tela para não precisar de barra de rolagem */
+.conteudo:has(app-historico) { max-width: 1440px; }
+
+.cabecalho-pagina { margin-bottom: 24px; }
+.cabecalho-pagina p { margin: 0; color: var(--cor-texto-suave); }
+
+.cartao {
+    background: var(--cor-cartao);
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    box-shadow: var(--sombra);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.grade {
+    display: grid;
+    grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.grade > * { min-width: 0; }
+
+/* Páginas com formulário mais cheio (ex.: Contas): a coluna da direita fica mais larga */
+.grade--formulario-largo { grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr); }
+
+/* Tabela larga em cima e formulário embaixo (ex.: Apartamentos, que tem muitas colunas) */
+.grade--uma-coluna { grid-template-columns: minmax(0, 1fr); }
+.linha-total td { border-top: 2px solid var(--cor-borda); border-bottom: none; }
+
+/* Tabela com muitas colunas: letra e espaços menores, títulos podem quebrar linha */
+.tabela-compacta { font-size: 0.85rem; }
+.tabela-compacta th, .tabela-compacta td { padding: 8px 6px; }
+.tabela-compacta th { font-size: 0.7rem; }
+.tabela-compacta .ordenar { white-space: normal; }
+.tabela-compacta .etiqueta { font-size: 0.7rem; padding: 1px 6px; }
+
+.vazio {
+    color: var(--cor-texto-suave);
+    text-align: center;
+    padding: 24px 0;
+    margin: 0;
+}
+
+/* ---------- Tabelas ---------- */
+
+.tabela-rolagem { overflow-x: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+th, td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--cor-borda);
+    vertical-align: middle;
+}
+
+th {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--cor-texto-suave);
+    font-weight: 600;
+}
+
+tr:last-child td { border-bottom: none; }
+
+/* Títulos de coluna que ordenam a tabela */
+.ordenar {
+    color: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.ordenar:hover { color: var(--cor-primaria); }
+.ordenar--ativa { color: var(--cor-texto); }
+.ordenar__seta { font-size: 0.7rem; opacity: 0.5; }
+.ordenar--ativa .ordenar__seta { opacity: 1; color: var(--cor-primaria); }
+tbody tr:hover { background: #faf9f6; }
+
+/* ---------- Etiquetas de situação ---------- */
+
+.etiqueta {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.etiqueta--sucesso { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+.etiqueta--alerta  { background: var(--cor-alerta-fundo);  color: var(--cor-alerta); }
+/* Valor pintado conforme a situação (no lugar da palavra "Paga") */
+.valor-situacao { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.valor-situacao--paga { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+.valor-situacao--aberta { background: var(--cor-alerta-fundo); color: var(--cor-alerta); }
+.legenda-cores { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 0.85rem; }
+.legenda-cores .valor-situacao { margin-left: 8px; }
+.etiqueta--erro    { background: var(--cor-erro-fundo);    color: var(--cor-erro); }
+.etiqueta--neutra  { background: #eeece6; color: var(--cor-texto-suave); }
+.etiqueta--destaque { background: #f6ecd6; color: #7a5a1c; }
+
+/* ---------- Formulários ---------- */
+
+.campo { margin-bottom: 16px; }
+
+label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--cor-primaria);
+    box-shadow: 0 0 0 3px var(--cor-primaria-clara);
+}
+
+.dica { font-size: 0.8rem; color: var(--cor-texto-suave); margin-top: 4px; }
+
+/* ---------- Botões ---------- */
+
+.botao {
+    display: inline-block;
+    padding: 10px 18px;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    background: var(--cor-primaria);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.botao:hover { background: var(--cor-primaria-escura); }
+.botao--largo { width: 100%; }
+
+.botao--pequeno {
+    padding: 5px 12px;
+    font-size: 0.85rem;
+}
+
+.botao--contorno {
+    background: transparent;
+    color: var(--cor-primaria);
+    border: 1px solid var(--cor-primaria);
+}
+
+.botao--contorno:hover { background: var(--cor-primaria-clara); }
+
+.botao--perigo {
+    background: transparent;
+    color: var(--cor-erro);
+    border: 1px solid var(--cor-erro);
+}
+
+.botao--perigo:hover { background: var(--cor-erro-fundo); }
+
+form.em-linha { margin: 0; }
+
+.botoes { display: flex; gap: 12px; align-items: center; }
+
+/* ---------- Botões de ícone (editar / excluir) ---------- */
+
+.acoes { display: flex; gap: 6px; justify-content: flex-end; }
+
+.botao-icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--cor-texto-suave);
+    cursor: pointer;
+}
+
+.botao-icone svg { width: 16px; height: 16px; }
+
+.botao-icone:hover {
+    color: var(--cor-primaria);
+    border-color: var(--cor-primaria);
+    background: var(--cor-primaria-clara);
+}
+
+.botao-icone--perigo:hover {
+    color: var(--cor-erro);
+    border-color: var(--cor-erro);
+    background: var(--cor-erro-fundo);
+}
+
+/* ---------- Caixa de seleção ---------- */
+
+.caixa-selecao {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.caixa-selecao input { width: auto; margin: 0; }
+
+.cartao--estreito { max-width: 520px; }
+
+/* ---------- Mensagens ---------- */
+
+.aviso {
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+}
+
+.aviso--erro { background: var(--cor-erro-fundo); color: var(--cor-erro); }
+.aviso--sucesso { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+.aviso--alerta  { background: var(--cor-alerta-fundo);  color: var(--cor-alerta); }
+
+/* Campos lado a lado (ex.: Rua + Número) */
+.linha-campos { display: flex; gap: 12px; }
+/* min-width: 0 deixa o campo encolher. Sem isso, campos de data e mês
+   (que têm um tamanho mínimo próprio do navegador) saem para fora do cartão. */
+.linha-campos .campo { flex: 1; min-width: 0; }
+/* Cômodos do apartamento (m²) */
+.comodos { margin: 4px 0 16px; }
+.comodos__titulo { font-weight: 600; margin-bottom: 6px; }
+.comodo { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--cor-borda); }
+.comodo__nome { flex: 1; min-width: 0; margin: 0; }
+.comodo__nome-campo { flex: 1; min-width: 0; }
+.comodo__area { width: 90px; flex: none; text-align: right; }
+.comodo--sem .comodo__nome { color: var(--cor-texto-suave); }
+.comodos__rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+.linha-campos input { min-width: 0; }
+.dica--abaixo-da-linha { margin: -8px 0 16px; }
+.linha-campos .campo--largo { flex: 3; }
+
+/* Endereço no painel */
+.endereco {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.endereco address { font-style: normal; line-height: 1.6; }
+
+/* Painel: apartamento e endereço no mesmo cartão */
+.apartamento-endereco { display: flex; flex-direction: column; gap: 12px; }
+/* Endereço à esquerda e Wi-Fi à direita (um embaixo do outro no celular) */
+.ficha-apartamento {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+.wifi {
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.wifi__titulo { display: flex; align-items: center; gap: 10px; }
+.wifi__icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e6eef8;
+    color: #2f5d8a;
+}
+.wifi__icone svg { width: 18px; height: 18px; }
+.wifi__linha {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+.wifi__valor { font-weight: 600; overflow-wrap: anywhere; }
+.wifi__senha { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.5px; }
+.wifi__senha--oculta { white-space: nowrap; overflow-wrap: normal; }
+.wifi__botoes { display: flex; gap: 6px; }
+.wifi__rede { display: flex; flex-direction: column; gap: 10px; }
+.wifi__rede + .wifi__rede { padding-top: 10px; border-top: 1px dashed var(--cor-borda); }
+
+/* Aba Wi-Fi: escolha dos apartamentos */
+.grade-apartamentos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 8px;
+}
+.grade-apartamentos label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+}
+.grade-apartamentos input { width: auto; margin: 0; flex: none; }
+.grade-apartamentos label:has(input:checked) { background: var(--cor-primaria-clara); border-color: var(--cor-primaria); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.apartamento-endereco + .apartamento-endereco { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cor-borda); }
+.selo-apartamento {
+    align-self: flex-start;
+    background: var(--cor-primaria-clara);
+    color: var(--cor-primaria-escura);
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+}
+
+/* Itens emprestados */
+.subtitulo-secao { font-size: 1rem; margin: 24px 0 12px; }
+.form-item { margin-top: 8px; }
+
+.lista-itens { list-style: none; padding: 0; margin: 0; }
+.lista-itens li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--cor-borda);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.lista-itens li:last-child { border-bottom: none; }
+
+textarea { resize: vertical; line-height: 1.5; }
+
+/* Avisos */
+.aviso-mural { border-left: 4px solid var(--cor-destaque); }
+.aviso-mural__topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.aviso-mural__texto { white-space: pre-line; }
+
+.aviso-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
+.aviso-admin:first-child { padding-top: 0; }
+.aviso-admin:last-child { border-bottom: none; padding-bottom: 0; }
+.aviso-admin__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.aviso-admin__texto {
+    margin-top: 8px;
+    font-size: 0.9rem;
+    color: var(--cor-texto-suave);
+}
+.aviso-admin--oculto { opacity: 0.6; }
+.aviso-admin__topo .alca {
+    cursor: grab;
+    color: var(--cor-texto-suave);
+    font-size: 1.1rem;
+    line-height: 1.2;
+    padding: 0 4px;
+    user-select: none;
+}
+.aviso-admin__topo > div:first-of-type { flex: 1; }
+.aviso-admin--arrastando { opacity: 0.4; background: var(--cor-primaria-clara); }
+.botao-icone:disabled { opacity: 0.35; cursor: default; }
+.botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
+
+/* Faixa do administrador vendo o painel de uma moradora */
+.faixa-visualizacao {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* ---------- Contas ---------- */
+
+.resumo-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.resumo-topo h2 { margin: 0 0 16px; }
+.resumo-mes { width: auto; max-width: 100%; }
+.tabela-resumo td, .tabela-resumo th { padding: 8px; white-space: nowrap; }
+.tabela-resumo tfoot td { border-top: 2px solid var(--cor-borda); border-bottom: none; }
+
+.conta-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
+.conta-admin:first-of-type { padding-top: 0; }
+.conta-admin:last-child { border-bottom: none; padding-bottom: 0; }
+.conta-admin__topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.conta-admin__topo .acoes { align-items: center; }
+.conta-admin td, .conta-admin th { padding: 8px 10px; }
+.valor-contas { white-space: nowrap; }
+
+/* Resultado do envio de várias contas de luz */
+.resultado-lote { list-style: none; padding: 0; margin: 16px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.resultado-lote li { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--cor-sucesso-fundo); overflow-wrap: anywhere; }
+.resultado-lote li.resultado-lote--erro { background: var(--cor-erro-fundo, #fbeaea); }
+.resultado-lote__marca { font-weight: 700; }
+.lista-luz { display: flex; flex-direction: column; gap: 10px; }
+
+.conta-luz {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+.conta-luz:hover { background: #faf9f6; border-color: var(--cor-primaria); }
+
+.conta-luz__icone {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--cor-alerta-fundo);
+    color: var(--cor-alerta);
+}
+.conta-luz__icone svg { width: 22px; height: 22px; }
+.conta-luz__icone--aluguel { background: var(--cor-primaria-clara); color: var(--cor-primaria); }
+.conta-luz__icone--internet { background: #e6eef8; color: #2f5d8a; }
+.conta-luz--fixa:hover { background: none; border-color: var(--cor-borda); } /* não é clicável */
+
+.conta-luz__texto { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.conta-luz__texto .dica { margin-top: 2px; }
+.conta-luz__situacao { margin-top: 4px; }
+.conta-admin__situacao { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+
+.conta-luz__acao {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--cor-primaria);
+    border-radius: 8px;
+    color: var(--cor-primaria);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.conta-luz__acao svg { width: 16px; height: 16px; }
+.conta-luz:hover .conta-luz__acao { background: var(--cor-primaria); color: #fff; }
+
+@media (max-width: 760px) {
+    .conta-luz { gap: 10px; padding: 10px; }
+    .conta-luz__icone { width: 36px; height: 36px; }
+    .conta-luz__acao { padding: 8px; }
+    .conta-luz__rotulo { display: none; } /* no celular, só o ícone do PDF */
+}
+
+/* ---------- Página inicial ---------- */
+
+.destaque {
+    text-align: center;
+    padding: 48px 0 32px;
+}
+
+.destaque h1 { font-size: 2.25rem; }
+
+.destaque p {
+    max-width: 560px;
+    margin: 0 auto 28px;
+    color: var(--cor-texto-suave);
+    font-size: 1.1rem;
+}
+
+.recursos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.recurso {
+    background: var(--cor-cartao);
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    padding: 20px;
+}
+
+.recurso h3 { font-size: 1rem; margin-bottom: 4px; }
+.recurso p { margin: 0; color: var(--cor-texto-suave); font-size: 0.9rem; }
+
+.recurso__icone {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--cor-primaria-clara);
+    color: var(--cor-primaria);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+}
+
+/* ---------- Login ---------- */
+
+.caixa-login {
+    max-width: 400px;
+    margin: 40px auto;
+}
+
+.caixa-login h1 { text-align: center; font-size: 1.5rem; }
+.logo-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    color: var(--cor-primaria);
+    font-weight: 700;
+    font-size: 1.4rem;
+}
+
+.logo-login svg { width: 48px; height: 48px; }
+.caixa-login .subtitulo { text-align: center; color: var(--cor-texto-suave); margin: 0 0 24px; }
+
+/* ---------- Painel ---------- */
+
+.lista-apartamentos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.lista-apartamentos li {
+    background: var(--cor-primaria-clara);
+    color: var(--cor-primaria-escura);
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 8px;
+}
+
+/* ---------- Rodapé ---------- */
+
+.rodape {
+    text-align: center;
+    padding: 20px;
+    font-size: 0.85rem;
+    color: var(--cor-texto-suave);
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 760px) {
+    .grade { grid-template-columns: 1fr; }
+    .conteudo { padding: 24px 16px; }
+    .destaque h1 { font-size: 1.75rem; }
+    .topo__conteudo { padding: 12px 16px; }
+    .marca { font-size: 1.3rem; }
+    .marca svg { width: 42px; height: 42px; }    
+    .menu .separador { display: none; }
+    .cartao { padding: 16px; }
+}
+
+/* ==========================================================
+   Ajustes do front-end Angular
+   ========================================================== */
+
+/* O <app-root> fica entre o <body> e o conteúdo: repassa o layout em coluna */
+app-root { display: flex; flex-direction: column; flex: 1; }
+
+/* "Sair" é um botão (faz uma ação), mas aparece igual aos links do menu */
+.menu__botao {
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.95rem;
+}
+.menu__botao:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+/* Títulos de coluna ordenáveis são botões */
+button.ordenar {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+}
+
+/* Campos obrigatórios não preenchidos, depois de tentar enviar */
+input.ng-invalid.ng-touched,
+select.ng-invalid.ng-touched,
+textarea.ng-invalid.ng-touched {
+    border-color: var(--cor-erro);
+    box-shadow: 0 0 0 1px var(--cor-erro);
+}
+
+/* Arrastar avisos (Angular CDK) */
+.alca { cursor: grab; }
+.cdk-drag-preview {
+    box-sizing: border-box;
+    background: var(--cor-cartao);
+    border-radius: var(--raio);
+    box-shadow: 0 8px 24px rgba(31, 42, 46, 0.18);
+    padding: 16px;
+}
+.cdk-drag-placeholder { opacity: 0.3; background: var(--cor-primaria-clara); }
+.cdk-drag-animating { transition: transform 200ms ease; }
+.lista-avisos.cdk-drop-list-dragging .aviso-admin:not(.cdk-drag-placeholder) {
+    transition: transform 200ms ease;
+}
+
+/* Botão com cara de link ("Esqueci minha senha") */
+.link {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--cor-primaria);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.esqueci { text-align: center; margin: 16px 0 8px; }
+.aviso--info { background: var(--cor-primaria-clara); color: var(--cor-escura); }
+
+/* Senha provisória recém-gerada */
+.senha-gerada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.senha-gerada__senha {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: #fff;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-left: 4px;
+}
+.senha-gerada__dica { flex-basis: 100%; color: inherit; opacity: 0.85; }
+
+/* Quantidade de pedidos de senha no menu */
+.contador {
+    display: inline-block;
+    min-width: 20px;
+    padding: 0 6px;
+    margin-left: 4px;
+    border-radius: 10px;
+    background: var(--cor-destaque);
+    color: var(--cor-escura);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
+/* Lista de pedidos de senha na tela de Moradores(as) */
+.pedidos-senha { border-left: 4px solid var(--cor-destaque); }
+.pedido-senha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--cor-borda);
+}
+.pedido-senha:last-of-type { border-bottom: none; }
+.gerar-senha { margin-top: 8px; }
+
+/* Coluna Descrição: uma linha só até 22rem; passando disso, quebra a linha */
+.descricao {
+    width: max-content;
+    max-width: 22rem;
+}
+/* ---------- Histórico e relatórios ---------- */
+
+.abas-historico { display: flex; gap: 4px; border-bottom: 1px solid var(--cor-borda); margin-bottom: 16px; }
+.aba-historico {
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 8px 14px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--cor-texto-suave);
+    cursor: pointer;
+}
+.aba-historico:hover { color: var(--cor-primaria); }
+.aba-historico.ativa { color: var(--cor-primaria); border-bottom-color: var(--cor-primaria); }
+
+.filtros-historico { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.filtros-historico .campo { margin-bottom: 0; min-width: 0; }
+.filtros-historico select, .filtros-historico input { width: auto; min-width: 150px; max-width: 100%; }
+.filtros-historico .campo { max-width: 100%; }
+.filtros-historico > .botao { margin-bottom: 2px; }
+.filtros-historico__acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.botao:disabled { opacity: 0.5; cursor: default; }
+
+.relatorio { margin-top: 20px; }
+.relatorio__cabecalho h2 { margin: 0 0 4px; }
+.relatorio__cabecalho p { margin: 0; }
+.relatorio__totais { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.relatorio__totais > div {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 16px;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    min-width: 140px;
+}
+.relatorio__totais strong { font-size: 1.15rem; }
+.relatorio__subtitulo { margin: 24px 0 8px; }
+.texto-alerta { color: var(--cor-alerta); }
+
+.so-imprimir { display: none; }
+
+/* Impressão / "Salvar como PDF": só o relatório, sem menu, botões e rodapé */
+@media print {
+    .topo, .rodape, .nao-imprimir { display: none !important; }
+    .so-imprimir { display: inline; }
+    p.so-imprimir { display: block; }
+    body, .conteudo { background: #fff; padding: 0; }
+    .relatorio { margin: 0; border: none; box-shadow: none; padding: 0; }
+    .tabela-rolagem { overflow: visible; }
+    .tabela-resumo td, .tabela-resumo th { padding: 4px 6px; font-size: 10pt; }
+    .etiqueta { background: none !important; padding: 0; }
+    tr { break-inside: avoid; }
+}
+
+/* Leitura do PDF da água */
+.leitura-agua { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 16px; background: #faf9f6; }
+.leitura-agua p { margin: 0 0 8px; }
+.leitura-agua__valores { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+/* Cobrança do mês: etiqueta e botão de pagamento juntos */
+.pagamento { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.pagamento .botao--pequeno { padding: 2px 8px; font-size: 0.75rem; }
+.divisao-agua, .luz-manual { margin-top: 8px; }
+.lancadas-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.lancadas-topo h2 { margin-bottom: 4px; }
+.resumo-mes__linha { display: flex; gap: 8px; align-items: stretch; }
+.resumo-mes__linha input { width: 215px; min-width: 0; }
+.resumo-mes__linha .botao { flex: none; }
+.lancadas-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.lancadas-filtro input { width: auto; }
+.lancada-marcar { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.lancada-marcar input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.lancada-detalhe { display: block; }
+.lancada-todas { margin: 4px 0 4px; }
+.lancada-contas { margin: 8px 0 0 28px; }
+.lancada-contas summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; font-size: 0.9rem; }
+.lancada-conta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--cor-borda); }
+.lancada-conta .conta-admin__situacao { display: inline-flex; margin: 0 0 0 6px; }
+
+.divisao-agua summary, .luz-manual summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; }
+.luz-manual { border-top: 1px solid var(--cor-borda); padding-top: 12px; margin-top: 16px; }
+.luz-manual[open] summary { margin-bottom: 12px; }
+.detalhe-cobranca { display: block; }
+/* Rateio da água no cartão estreito: sem barra de rolagem */
+.leitura-agua { padding: 10px; }
+.leitura-agua table { width: 100%; }
+.leitura-agua th, .leitura-agua td { padding: 5px 3px; font-size: 0.78rem; white-space: nowrap; }
+.leitura-agua th { font-size: 0.65rem; }
+.relatorio__totais-separado { border-style: dashed !important; }
+
+/* Pendências no painel do administrador */
+.pendencias__titulo { font-size: 1rem; margin: 18px 0 8px; }
+.pendencias__titulo:first-of-type { margin-top: 4px; }
+.pendencias__tarefas { margin: 0 0 8px; padding-left: 20px; }
+.pendencias__tarefas li { margin-bottom: 4px; }
+
+/* Conta de luz: botões Abrir e Baixar */
+.conta-luz__botoes { flex: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+a.conta-luz__acao { text-decoration: none; color: var(--cor-primaria); }
+a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
+.conta-luz--fixa:hover .conta-luz__acao { background: none; color: var(--cor-primaria); }
+.conta-luz--fixa .conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
+
+.faixa-visualizacao__botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Menu com submenus (Cobranças, Cadastros) ---------- */
+.submenu { position: relative; }
+.submenu__botao { display: inline-flex; align-items: center; gap: 6px; }
+.submenu__botao.ativo { color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--cor-destaque); border-radius: 0; }
+.submenu__seta { font-size: 0.75rem; opacity: 0.8; transition: transform 0.15s; }
+.submenu--aberto .submenu__seta { transform: rotate(180deg); }
+.submenu__lista {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 20;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.menu .submenu__lista a {
+    color: var(--cor-texto);
+    padding: 9px 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.menu .submenu__lista a:hover { background: var(--cor-primaria-clara); color: var(--cor-primaria); }
+.menu .submenu__lista a.ativo { box-shadow: none; border-radius: 6px; color: var(--cor-primaria); background: var(--cor-primaria-clara); }
+
+@media (max-width: 760px) {
+    .submenu__lista { left: auto; right: 0; }
+}
+
+/* ---------- Janela de confirmação e avisos flutuantes ---------- */
+.janela-fundo {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(20, 35, 38, 0.45);
+}
+.janela {
+    width: 100%;
+    max-width: 420px;
+    padding: 22px;
+    background: #fff;
+    border-radius: var(--raio);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+.janela__texto { margin: 0 0 18px; font-size: 1.02rem; line-height: 1.5; }
+.janela__botoes { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.janela .botao--perigo-cheio { background: #b3261e; border-color: #b3261e; color: #fff; }
+.janela .botao--perigo-cheio:hover { background: #8f1d17; border-color: #8f1d17; }
+
+.avisos-flutuantes {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 110;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+}
+.aviso-flutuante {
+    padding: 10px 16px;
+    border-radius: var(--raio);
+    background: var(--cor-escura);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    animation: aviso-entra 0.2s ease-out;
+}
+.aviso-flutuante--erro { background: #b3261e; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.rodape a { color: inherit; }
+
+/* ---------- Tabelas viram cartões no celular ---------- */
+@media (max-width: 760px) {
+    .tabela-cartoes thead { display: none; }
+    .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tfoot, .tabela-cartoes tr, .tabela-cartoes td { display: block; width: 100%; }
+    .tabela-cartoes tr {
+        border: 1px solid var(--cor-borda);
+        border-radius: var(--raio);
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        background: #fff;
+    }
+    .tabela-cartoes tfoot tr { background: var(--cor-primaria-clara); }
+    .tabela-cartoes td {
+        position: relative;
+        padding: 5px 0 5px 42% !important;
+        border: none !important;
+        text-align: right;
+        white-space: normal !important;
+        min-height: 28px;
+    }
+    .tabela-cartoes td::before {
+        content: attr(data-rotulo);
+        position: absolute;
+        left: 0;
+        top: 7px;
+        width: 40%;
+        color: var(--cor-texto-suave);
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+    }
+    .tabela-cartoes td:not([data-rotulo]) { padding-left: 0 !important; }
+    .tabela-cartoes td:not([data-rotulo])::before { content: none; }
+    .tabela-cartoes td:empty { display: none; }
+    /* O primeiro campo (apto ou mês) vira o título do cartão */
+    .tabela-cartoes tbody td:first-child { font-size: 1.05rem; border-bottom: 1px solid var(--cor-borda) !important; padding-bottom: 8px !important; margin-bottom: 4px; }
+    .tabela-cartoes .pagamento { justify-content: flex-end; }
+    .tabela-cartoes td > .dica { display: block; }
+    .tabela-cartoes + .tabela-rolagem, .tabela-rolagem:has(> .tabela-cartoes) { overflow: visible; }
+}
+
+/* Páginas de texto (Privacidade) */
+.texto-longo { max-width: 760px; margin: 0 auto; line-height: 1.65; }
+.texto-longo h1 { margin-top: 0; }
+.texto-longo h2 { font-size: 1.15rem; margin: 26px 0 8px; }
+.texto-longo ul { padding-left: 22px; }
+.texto-longo li { margin-bottom: 6px; }
+.texto-centro { text-align: center; }
+.linha-vazia td { color: var(--cor-texto-suave); }
+
+/* Itens emprestados: botões do formulário de edição e a linha que está sendo editada */
+.acoes--formulario { justify-content: flex-start; flex-wrap: wrap; }
+tr.linha-editando td { background: var(--cor-primaria-clara); }
+
+/* Histórico de contas da moradora: botões do PDF da luz dentro da célula */
+.historico-luz__pdf { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+@media (max-width: 760px) {
+  .tabela-cartoes .historico-luz__pdf { justify-content: flex-end; }
+}
+
+/* Acerto de saída */
+.acerto-grupo { margin-top: 16px; }
+.acerto-lista { list-style: none; margin: 0; padding: 0; }
+.acerto-linha {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid var(--cor-borda);
+}
+.acerto-linha > span { min-width: 0; overflow-wrap: anywhere; }
+.acerto-linha > strong { white-space: nowrap; }
+.acerto-conta { display: block; }
+.acerto-linha--total { border-bottom: none; font-weight: 600; }
+.acerto-saldo {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 16px; padding: 12px 16px; border-radius: 8px;
+  background: var(--cor-alerta-fundo); color: var(--cor-alerta); font-size: 1.1rem;
+}
+.acerto-saldo--receber { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+.acerto-observacao { white-space: pre-line; margin-top: 12px; }
+.acerto-itens { display: grid; gap: 8px; margin-bottom: 8px; }
+.acerto-item { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px auto; gap: 8px; align-items: center; }
+.acerto-item input, .acerto-item select { min-width: 0; width: 100%; }
+.acerto-atalhos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+@media (max-width: 520px) {
+  .acerto-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .acerto-item input:first-child { grid-column: 1 / -1; }
+}
+
+/* Histórico do aluguel (cadastro do apartamento) */
+.aluguel-historico { list-style: none; margin: 0 0 12px; padding: 0; }
+.aluguel-historico__linha {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--cor-borda);
+}
+.aluguel-historico__linha--anterior { opacity: .7; }
+.aluguel-historico__acoes { display: flex; align-items: center; gap: 8px; }
+.aluguel-novo { margin-top: 4px; }
+
+/* Pendências: aviso de reajuste com botões */
+.pendencias__reajustes li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pendencias__botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.aluguel-historico__mais { margin: -4px 0 12px; }
+.aluguel-historico__mais summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; padding: 6px 0; }
+
+/* Histórico de contas do(a) morador(a): ícones do PDF ao lado do mês */
+.historico-luz__mes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .tabela-cartoes .historico-luz__mes { justify-content: flex-end; }
+}
+
+/* Itens emprestados do(a) morador(a): separados por categoria */
+.itens-categoria { margin: 18px 0 4px; font-size: .95rem; color: var(--cor-primaria); }
+.itens-categoria:first-child { margin-top: 0; }
+/* Itens emprestados (administração): linha com o nome da categoria */
+.itens-categoria-linha th {
+  text-align: left; padding-top: 16px; color: var(--cor-primaria); font-size: .9rem;
+  text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--cor-borda);
+}
+@media (max-width: 760px) {
+  .tabela-cartoes tr.itens-categoria-linha { border: none; background: none; padding: 8px 0 0; margin-bottom: 4px; }
+  .tabela-cartoes tr.itens-categoria-linha th { display: block; padding: 0; border: none; }
+}
+
+/* Acerto de saída: título com botão de imprimir; na impressão, só o resultado */
+.acerto-resultado__topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media print {
+  app-acerto-saida > :not(.acerto-impressao) { display: none !important; }
+  .acerto-impressao { border: none; box-shadow: none; padding: 0; margin: 0; }
+  .acerto-saldo { border: 1px solid #999; }
+}
+
+/* Apartamentos · Itens emprestados: um bloco por apartamento */
+.itens-apartamento { padding: 14px 0; border-bottom: 1px solid var(--cor-borda); }
+.itens-apartamento:last-child { border-bottom: 0; }
+.itens-apartamento__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 6px; }
+.itens-apartamento__topo h2 { margin: 0; font-size: 1.05rem; }
+.itens-apartamento__topo .botao { margin-left: auto; }
+.itens-apartamento__categoria { margin: 4px 0; line-height: 1.5; }
+.itens-apartamento__categoria + .itens-apartamento__categoria:has(.itens-apartamento__lista) { margin-top: 10px; }
+.itens-apartamento__lista { margin: 2px 0 0; padding-left: 20px; }
+.itens-apartamento__lista li { margin: 1px 0; }
+
+/* Acerto de saída: o resultado da regra de 3 da luz, logo abaixo dos campos */
+.regra-de-3 { background: var(--cor-primaria-clara); border-radius: var(--raio); padding: 10px 14px; margin: 4px 0 18px; line-height: 1.7; }

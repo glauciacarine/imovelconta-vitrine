@@ -1,0 +1,219 @@
+<div class="cabecalho-pagina">
+  @if (antigos()) {
+    <h1>Moradores antigos</h1>
+    <p>Quem já se mudou: a data de saída está preenchida no cadastro. Os dados continuam guardados.</p>
+  } @else {
+    <h1>Moradores(as)</h1>
+    <p>
+      Cadastre quem pode acessar o sistema e vincule ao apartamento.
+      Quem já se mudou fica em <a routerLink="/admin/moradores-antigos">Moradores antigos</a>.
+    </p>
+  }
+</div>
+
+@if (senhaGerada(); as gerada) {
+  <app-senha-gerada [nome]="gerada.nome" [senha]="gerada.senha" />
+}
+
+@if (pedidos.quantidade() && !antigos()) {
+  <section class="cartao pedidos-senha">
+    <h2>Pedidos de nova senha</h2>
+    <p class="dica">Pessoas que clicaram em "Esqueci minha senha" na tela de login.</p>
+
+    @if (erroPedidos()) {
+      <div class="aviso aviso--erro">{{ erroPedidos() }}</div>
+    }
+
+    @for (pedido of pedidos.pendentes(); track pedido.id) {
+      <div class="pedido-senha">
+        <div>
+          <strong>{{ pedido.nome }}</strong>
+          @if (pedido.apartamento_numero) {
+            · Apto. {{ pedido.apartamento_numero }}
+          }
+          <div class="dica">Pedido em {{ pedido.criado_em | dataHora }}</div>
+        </div>
+        <div class="acoes">
+          <button type="button" class="botao botao--pequeno" (click)="gerarSenha(pedido)">
+            Gerar senha provisória
+          </button>
+          <button type="button" class="botao botao--pequeno botao--contorno" (click)="descartar(pedido)">
+            Descartar
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}
+
+<div [class.grade]="!antigos()">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (carregando()) {
+      <p class="vazio">Carregando...</p>
+    } @else {
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th><app-coluna-ordenavel rotulo="Nome" campo="nome" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Apto." campo="apartamento" [ordenacao]="ordem" /></th>
+              @if (antigos()) {
+                <th>Morou</th>
+              } @else {
+                <th><app-coluna-ordenavel rotulo="Situação" campo="situacao" [ordenacao]="ordem" /></th>
+              }
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (morador of moradoresOrdenados(); track morador.id) {
+              <tr>
+                <td>
+                  <strong>{{ morador.nome }}</strong>
+                  @if (morador.administrador) {
+                    <span class="etiqueta etiqueta--neutra">Administrador</span>
+                  }
+                  @if (morador.principal) {
+                    <span class="etiqueta etiqueta--destaque">Responsável</span>
+                  }
+                  @if (morador.trocar_senha) {
+                    <span class="etiqueta etiqueta--neutra" title="Ainda não criou a própria senha">Senha provisória</span>
+                  }
+                  <div class="dica">
+                    {{ morador.email || 'sem e-mail' }}
+                    @if (morador.login) {
+                      · usuário: {{ morador.login }}
+                    }
+                  </div>
+                </td>
+                <td>{{ morador.apartamento_numero }}</td>
+                @if (antigos()) {
+                  <td>
+                    {{ morador.data_chegada ? (morador.data_chegada | dataBr) : '?' }} a {{ morador.data_saida | dataBr }}
+                    @if (acessoEncerrado(morador)) {
+                      <div><span class="etiqueta etiqueta--neutra" title="Para devolver o acesso, apague a data de saída no cadastro">Acesso encerrado</span></div>
+                    } @else {
+                      <div class="dica">acesso até {{ morador.data_saida | dataBr }}</div>
+                    }
+                  </td>
+                } @else {
+                <td>
+                  @if (morador.ativo) {
+                    <span class="etiqueta etiqueta--sucesso">Ativo(a)</span>
+                  } @else {
+                    <span class="etiqueta etiqueta--neutra">Inativo(a)</span>
+                  }
+                  @if (morador.data_saida) {
+                    <div class="dica">sai em {{ morador.data_saida | dataBr }} · acesso até esse dia</div>
+                  }
+                </td>
+                }
+                <td>
+                  <div class="acoes">
+                    @if (!morador.administrador && morador.data_saida && morador.principal) {
+                      <a [routerLink]="['/admin/moradores', morador.id, 'acerto']"
+                         class="botao botao--pequeno botao--contorno"
+                         [attr.aria-label]="'Acerto de saída de ' + morador.nome">Acerto</a>
+                    }
+                    @if (!morador.administrador) {
+                      <a [routerLink]="['/admin/moradores', morador.id, 'painel']"
+                         class="botao botao--pequeno botao--contorno"
+                         [attr.aria-label]="'Ver o painel de ' + morador.nome">Ver painel</a>
+                    }
+                    <a [routerLink]="['/admin/moradores', morador.id]" class="botao-icone"
+                       title="Editar" [attr.aria-label]="'Editar ' + morador.nome">
+                      <app-icone nome="editar" />
+                    </a>
+                    @if (!morador.administrador) {
+                      @if (morador.ativo) {
+                        <button type="button" class="botao botao--pequeno botao--perigo" (click)="alternar(morador)">
+                          Desativar
+                        </button>
+                      } @else {
+                        <button type="button" class="botao botao--pequeno botao--contorno" (click)="alternar(morador)">
+                          Reativar
+                        </button>
+                      }
+                      <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                              [attr.aria-label]="'Excluir ' + morador.nome" (click)="excluir(morador)">
+                        <app-icone nome="excluir" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="vazio">{{ antigos() ? 'Ninguém com data de saída ainda.' : 'Ninguém cadastrado ainda.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (!antigos()) {
+  <section class="cartao">
+    <h2>Novo(a) morador(a)</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="cadastrar()">
+      <div class="campo">
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" formControlName="nome">
+      </div>
+
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" formControlName="email">
+      </div>
+
+      <div class="campo">
+        <label for="login">Usuário</label>
+        <input type="text" id="login" formControlName="login" autocapitalize="none" spellcheck="false">
+        <div class="dica">Opcional. Para entrar sem digitar o e-mail. Ex.: ana.souza</div>
+      </div>
+
+      <div class="campo">
+        <label for="senha">Senha inicial</label>
+        <input type="text" id="senha" formControlName="senha" autocomplete="off">
+        <div class="dica">
+          Mínimo de 8 caracteres. Passe para o(a) morador(a): no primeiro acesso,
+          o sistema vai pedir que ela crie uma senha própria.
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="apartamento_id">Apartamento</label>
+        <select id="apartamento_id" formControlName="apartamento_id">
+          @for (apartamento of apartamentosAtivos(); track apartamento.id) {
+            <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="campo">
+        <label class="caixa-selecao">
+          <input type="checkbox" formControlName="principal">
+          Responsável pelo apartamento
+        </label>
+      </div>
+
+      <div class="campo">
+        <label for="qtd_moradores">Pessoas no apartamento</label>
+        <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
+               placeholder="Ex.: 2 ou 1,5">
+        <div class="dica">Quantas pessoas moram lá, contando todas. Em branco, mantém o número atual.</div>
+      </div>
+
+      <button type="submit" class="botao botao--largo" [disabled]="salvando()">Cadastrar</button>
+    </form>
+  </section>
+  }
+</div>

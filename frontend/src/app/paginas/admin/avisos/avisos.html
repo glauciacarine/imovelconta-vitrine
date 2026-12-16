@@ -1,0 +1,109 @@
+<div class="cabecalho-pagina">
+  <h1>Avisos</h1>
+  <p>
+    Os avisos visíveis aparecem no painel dos moradores(as), nesta mesma ordem.
+    Arraste pela alça ⋮⋮ ou use as setas para mudar a ordem.
+  </p>
+</div>
+
+<div class="grade">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (avisos().length) {
+      <div cdkDropList [cdkDropListData]="avisos()" (cdkDropListDropped)="soltar($event)" class="lista-avisos">
+        @for (aviso of avisos(); track aviso.id; let primeiro = $first, ultimo = $last) {
+          <article class="aviso-admin" [class.aviso-admin--oculto]="!aviso.visivel" cdkDrag>
+            <div class="aviso-admin__topo">
+              <span class="alca" cdkDragHandle title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span>
+
+              <div>
+                <strong>{{ aviso.titulo }}</strong>
+                @if (aviso.visivel) {
+                  <span class="etiqueta etiqueta--sucesso">Visível</span>
+                } @else {
+                  <span class="etiqueta etiqueta--neutra">Oculto</span>
+                }
+                <div class="dica">
+                  {{ aviso.criado_em | dataBr }} ·
+                  @if (aviso.apartamento_numero) {
+                    Só para o apartamento {{ aviso.apartamento_numero }}
+                  } @else {
+                    Para todos os apartamentos
+                  }
+                </div>
+              </div>
+
+              <div class="acoes">
+                <button type="button" class="botao-icone" title="Subir" aria-label="Subir aviso"
+                        [disabled]="primeiro" (click)="mover(aviso, 'cima')">↑</button>
+                <button type="button" class="botao-icone" title="Descer" aria-label="Descer aviso"
+                        [disabled]="ultimo" (click)="mover(aviso, 'baixo')">↓</button>
+                <button type="button" class="botao-icone" title="Editar" aria-label="Editar aviso" (click)="editar(aviso)">
+                  <app-icone nome="editar" />
+                </button>
+                <button type="button" class="botao botao--pequeno botao--contorno" (click)="alternar(aviso)">
+                  {{ aviso.visivel ? 'Ocultar' : 'Mostrar' }}
+                </button>
+                <button type="button" class="botao-icone botao-icone--perigo" title="Excluir" aria-label="Excluir aviso"
+                        (click)="excluir(aviso)">
+                  <app-icone nome="excluir" />
+                </button>
+              </div>
+            </div>
+
+            <div class="aviso-mural__texto aviso-admin__texto">{{ aviso.texto }}</div>
+          </article>
+        }
+      </div>
+
+      @if (ordemSalva()) {
+        <p class="dica">Ordem salva.</p>
+      }
+    } @else {
+      <p class="vazio">Nenhum aviso cadastrado.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>{{ editando() ? 'Editar aviso' : 'Novo aviso' }}</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="salvar()">
+      <div class="campo">
+        <label for="titulo">Título</label>
+        <input type="text" id="titulo" formControlName="titulo" maxlength="150"
+               placeholder="Ex.: Lembrete sobre a mudança">
+      </div>
+
+      <div class="campo">
+        <label for="texto">Texto</label>
+        <textarea id="texto" formControlName="texto" rows="12"></textarea>
+      </div>
+
+      <div class="campo">
+        <label for="apartamento_id">Para quem</label>
+        <select id="apartamento_id" formControlName="apartamento_id">
+          <option [ngValue]="null">Todos os apartamentos</option>
+          @for (apartamento of apartamentosEmOrdem(); track apartamento.id) {
+            <option [ngValue]="apartamento.id">Só o apartamento {{ apartamento.numero }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="salvando()">
+          {{ editando() ? 'Salvar' : 'Publicar aviso' }}
+        </button>
+        @if (editando()) {
+          <button type="button" class="botao botao--contorno" (click)="cancelarEdicao()">Cancelar</button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

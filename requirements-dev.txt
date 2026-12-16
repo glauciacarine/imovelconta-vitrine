@@ -1,0 +1,4 @@
+# Só para desenvolver e testar (não precisa no servidor)
+-r requirements.txt
+pytest>=8
+reportlab>=4  # só para gerar os PDFs fictícios da demonstração (app/dados_demo.py)

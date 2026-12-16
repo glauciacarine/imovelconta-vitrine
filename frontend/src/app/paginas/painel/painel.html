@@ -1,0 +1,303 @@
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+@if (dados(); as painel) {
+  @if (visualizando()) {
+    <div class="aviso aviso--alerta faixa-visualizacao">
+      <span>
+        Você está vendo o painel de <strong>{{ painel.usuario.nome }}</strong> do jeito que aparece para essa pessoa. Só visualização.
+      </span>
+      <span class="faixa-visualizacao__botoes">
+        @if (ehHistorico()) {
+          <a [routerLink]="['/admin/moradores', id(), 'painel']" class="botao botao--pequeno botao--contorno">Ver painel</a>
+        } @else {
+          <a [routerLink]="['/admin/moradores', id(), 'historico']" class="botao botao--pequeno botao--contorno">Ver histórico de contas</a>
+        }
+        <a [routerLink]="['/admin/moradores', id(), 'itens']" class="botao botao--pequeno botao--contorno">Ver itens emprestados</a>
+        <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
+      </span>
+    </div>
+  }
+
+  <div class="cabecalho-pagina">
+    @if (ehHistorico()) {
+      <h1>Histórico de contas</h1>
+      <p>Todas as suas contas, das mais recentes para as mais antigas.</p>
+    } @else if (painel.usuario.administrador) {
+      <h1>Olá, {{ painel.usuario.nome }}!</h1>
+      <p>
+        O que está pendente e os avisos publicados.
+        As cobranças ficam em <a routerLink="/admin/contas">Contas do mês</a> e <a routerLink="/admin/historico">Histórico</a>.
+      </p>
+    } @else {
+      <h1>Olá, {{ painel.usuario.nome }}!</h1>
+      <p>Aqui estão as informações do seu apartamento.</p>
+    }
+  </div>
+
+  @if (painel.usuario.administrador && !visualizando() && !ehHistorico()) {
+    <app-pendencias />
+  }
+
+  @if (!painel.usuario.administrador && !ehHistorico()) {
+    <section class="cartao">
+      <h2>{{ variosApartamentos() ? 'Seus apartamentos' : 'Seu apartamento' }}</h2>
+      @if (painel.apartamentos.length) {
+        @for (apartamento of painel.apartamentos; track apartamento.id) {
+          <div class="apartamento-endereco">
+            <span class="selo-apartamento">Apartamento {{ apartamento.numero }}</span>
+
+            <div class="ficha-apartamento">
+              @if (painel.endereco) {
+                <div class="endereco">
+                  <address>
+                    @for (linha of linhasDoEndereco(apartamento.numero); track $index) {
+                      @if ($first && painel.endereco.nome) {
+                        <strong>{{ linha }}</strong>
+                      } @else {
+                        {{ linha }}
+                      }
+                      <br>
+                    }
+                  </address>
+                  <button type="button" class="botao botao--pequeno botao--contorno"
+                          (click)="copiarEndereco(apartamento.id, apartamento.numero)">
+                    {{ copiado() === apartamento.id ? 'Copiado!' : 'Copiar endereço' }}
+                  </button>
+                </div>
+              }
+
+              @if (apartamento.redes_wifi.length) {
+                <div class="wifi">
+                  <div class="wifi__titulo">
+                    <span class="wifi__icone"><app-icone nome="wifi" /></span>
+                    <strong>{{ apartamento.redes_wifi.length > 1 ? 'Redes Wi-Fi' : 'Wi-Fi do apartamento' }}</strong>
+                  </div>
+
+                  @for (rede of apartamento.redes_wifi; track $index; let i = $index) {
+                    <div class="wifi__rede">
+                      <div class="wifi__linha">
+                        <span class="dica">Rede</span>
+                        <span class="wifi__valor">{{ rede.nome }}</span>
+                        <button type="button" class="botao botao--pequeno botao--contorno"
+                                (click)="copiarWifi(rede.nome, 'rede-' + apartamento.id + '-' + i)">
+                          {{ wifiCopiado() === 'rede-' + apartamento.id + '-' + i ? 'Copiado!' : 'Copiar' }}
+                        </button>
+                      </div>
+
+                      @if (rede.senha) {
+                        <div class="wifi__linha">
+                          <span class="dica">Senha</span>
+                          <span class="wifi__valor wifi__senha"
+                                [class.wifi__senha--oculta]="!senhaVisivel(apartamento.id, i)">
+                            {{ senhaVisivel(apartamento.id, i) ? rede.senha : '••••••' }}
+                          </span>
+                          <span class="wifi__botoes">
+                            <button type="button" class="botao botao--pequeno botao--contorno"
+                                    (click)="alternarSenha(apartamento.id, i)">
+                              {{ senhaVisivel(apartamento.id, i) ? 'Esconder' : 'Mostrar' }}
+                            </button>
+                            <button type="button" class="botao botao--pequeno botao--contorno"
+                                    (click)="copiarWifi(rede.senha, 'senha-' + apartamento.id + '-' + i)">
+                              {{ wifiCopiado() === 'senha-' + apartamento.id + '-' + i ? 'Copiado!' : 'Copiar' }}
+                            </button>
+                          </span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      } @else {
+        <p class="vazio">Nenhum apartamento está vinculado a esta conta.</p>
+      }
+    </section>
+  }
+
+  @if (!ehHistorico() && painel.acerto; as acerto) {
+    <section class="cartao">
+      <h2>Acerto de saída</h2>
+      <app-acerto-resumo [acerto]="acerto" [paraMorador]="true" />
+    </section>
+  }
+
+  @if (!ehHistorico() && (proximos().length || luzDoMes().length)) {
+    <section class="cartao">
+      <h2>Suas contas do mês</h2>
+      <div class="lista-luz">
+        @for (proximo of proximos(); track proximo.tipo + proximo.apartamento) {
+          <div class="conta-luz conta-luz--fixa">
+            <span class="conta-luz__icone" [class]="'conta-luz__icone conta-luz__icone--' + proximo.tipo">
+              <app-icone [nome]="proximo.tipo === 'aluguel' ? 'casa' : 'wifi'" />
+            </span>
+            <span class="conta-luz__texto">
+              <strong>
+                {{ proximo.nome }}
+                @if (proximo.referencia) {
+                  de {{ proximo.referencia | mesBr }}
+                }
+              </strong>
+              <span class="dica">
+                <strong>{{ proximo.valor | reais }}</strong>
+                @if (!proximo.referencia) {
+                  · valor mensal
+                }
+                @if (variosApartamentos()) {
+                  · Apto {{ proximo.apartamento }}
+                }
+              </span>
+            </span>
+            @if (proximo.referencia) {
+              @if (proximo.paga) {
+                <span class="etiqueta etiqueta--sucesso">Pago</span>
+              } @else if (proximo.aberto < proximo.valor) {
+                <span class="etiqueta etiqueta--alerta">Falta {{ proximo.aberto | reais }}</span>
+              } @else {
+                <span class="etiqueta etiqueta--alerta">Em aberto</span>
+              }
+            }
+          </div>
+        }
+
+        @for (luz of luzDoMes(); track luz.conta_id) {
+          <div class="conta-luz conta-luz--fixa">
+            <span class="conta-luz__icone"><app-icone nome="raio" /></span>
+            <span class="conta-luz__texto">
+              <strong>Conta de luz RGE de {{ luz.referencia | mesBr }}</strong>
+              <span class="dica">
+                @if (luz.valor) {
+                  <strong>{{ luz.valor | reais }}</strong> ·
+                }
+                @if (luz.vencimento) {
+                  vence em {{ luz.vencimento | dataBr }} ·
+                }
+                {{ luz.valor || luz.vencimento ? 'pague direto à RGE' : 'Pague direto à RGE' }}
+                @if (variosApartamentos()) {
+                  · Apto {{ luz.apartamento_numero }}
+                }
+              </span>
+              @if (luz.situacao) {
+                <span class="conta-luz__situacao">
+                  <app-selo-situacao [situacao]="luz.situacao" [pagaEm]="luz.situacao_paga_em"
+                                     [conferidaEm]="luz.situacao_conferida_em" />
+                </span>
+              }
+            </span>
+            <span class="conta-luz__botoes">
+              <a class="conta-luz__acao" [href]="api.enderecoDoPdf(luz.conta_id)" target="_blank" rel="noopener"
+                 [attr.aria-label]="'Abrir o PDF da conta de luz de ' + (luz.referencia | mesBr)">
+                <app-icone nome="documento" />
+                <span class="conta-luz__rotulo">Abrir PDF</span>
+              </a>
+              <a class="conta-luz__acao" [href]="api.enderecoDoPdf(luz.conta_id, true)"
+                 [attr.aria-label]="'Baixar o PDF da conta de luz de ' + (luz.referencia | mesBr)">
+                <app-icone nome="baixar" />
+                <span class="conta-luz__rotulo">Baixar PDF</span>
+              </a>
+            </span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  @if (ehHistorico()) {
+    <section class="cartao">
+      @if (!historico().length) {
+        <p class="vazio">Nenhuma conta ainda.</p>
+      }
+      @if (emAbertoMes() || emAbertoInternet()) {
+        <p class="dica">
+          Em aberto: cobrança do mês <strong>{{ emAbertoMes() | reais }}</strong>
+          · internet <strong>{{ emAbertoInternet() | reais }}</strong>
+        </p>
+      }
+      @if (historico().length) {
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes">
+          <thead>
+            <tr>
+              <th>Conta</th>
+              @if (variosApartamentos()) {
+                <th>Apto</th>
+              }
+              <th>Valor</th>
+              <th>Vencimento</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (linha of historico(); track linha.chave) {
+              <tr>
+                <td data-rotulo="Conta">
+                  {{ linha.nome }}
+                  <div class="dica historico-luz__mes">
+                    {{ linha.referencia | mesBr }}
+                    @if (linha.luz; as luz) {
+                      <a class="botao-icone" [href]="api.enderecoDoPdf(luz.conta_id)" target="_blank" rel="noopener"
+                         title="Abrir PDF" [attr.aria-label]="'Abrir o PDF da conta de luz de ' + (luz.referencia | mesBr)">
+                        <app-icone nome="documento" />
+                      </a>
+                      <a class="botao-icone" [href]="api.enderecoDoPdf(luz.conta_id, true)"
+                         title="Baixar PDF" [attr.aria-label]="'Baixar o PDF da conta de luz de ' + (luz.referencia | mesBr)">
+                        <app-icone nome="baixar" />
+                      </a>
+                    }
+                  </div>
+                </td>
+                @if (variosApartamentos()) {
+                  <td data-rotulo="Apto">{{ linha.apartamento }}</td>
+                }
+                <td data-rotulo="Valor" class="valor-contas">
+                  @if (linha.luz && linha.luz.valor) {
+                    <strong>{{ linha.luz.valor | reais }}</strong>
+                  } @else if (linha.luz) {
+                    <span class="dica">Pague direto à RGE</span>
+                  } @else {
+                    <strong>{{ linha.valor | reais }}</strong>
+                  }
+                </td>
+                <td data-rotulo="Vencimento">{{ linha.vencimento ? (linha.vencimento | dataBr) : '–' }}</td>
+                <td data-rotulo="Situação">
+                  @if (linha.luz; as luz) {
+                    @if (luz.situacao) {
+                      <app-selo-situacao [situacao]="luz.situacao" [pagaEm]="luz.situacao_paga_em"
+                                         [conferidaEm]="luz.situacao_conferida_em" />
+                    } @else {
+                      <span class="dica">Não conferida</span>
+                    }
+                  } @else if (linha.paga) {
+                    <span class="etiqueta etiqueta--sucesso">Paga</span>
+                  } @else if (linha.aberto < linha.valor) {
+                    <span class="etiqueta etiqueta--alerta">Falta {{ linha.aberto | reais }}</span>
+                  } @else {
+                    <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </section>
+  }
+
+  @if (!ehHistorico()) {
+  @for (aviso of painel.avisos; track aviso.id) {
+    <section class="cartao aviso-mural">
+      <div class="aviso-mural__topo">
+        <h2>{{ aviso.titulo }}</h2>
+        <span class="dica">{{ aviso.criado_em | dataBr }}</span>
+      </div>
+      <div class="aviso-mural__texto">{{ aviso.texto }}</div>
+    </section>
+  }
+  }
+} @else if (!erro()) {
+  <p class="vazio">Carregando...</p>
+}

@@ -1,0 +1,269 @@
+<div class="cabecalho-pagina nao-imprimir">
+  <h1>Histórico</h1>
+  <p>
+    Veja um apartamento mês a mês, um mês com todos os apartamentos, ou um(a) Morador(a) mês a mês.
+    Dá para baixar como planilha (abre no Excel) ou salvar em PDF.
+  </p>
+</div>
+
+<section class="cartao nao-imprimir">
+  <div class="abas-historico" role="tablist">
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="modo() === 'apartamento'"
+            [attr.aria-selected]="modo() === 'apartamento'" (click)="modo.set('apartamento')">
+      Por apartamento
+    </button>
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="modo() === 'mes'"
+            [attr.aria-selected]="modo() === 'mes'" (click)="modo.set('mes')">
+      Por mês
+    </button>
+    <button type="button" role="tab" class="aba-historico" [class.ativa]="modo() === 'morador'"
+            [attr.aria-selected]="modo() === 'morador'" (click)="modo.set('morador')">
+      Por Morador(a)
+    </button>
+  </div>
+
+  <div class="filtros-historico">
+    @if (linhasPorMes()) {
+      @if (porMorador()) {
+        <div class="campo">
+          <label for="morador">Morador(a)</label>
+          <select id="morador" (change)="moradorNome.set(valorDe($event))">
+            @for (nome of listaMoradores(); track nome) {
+              <option [value]="nome" [selected]="nome === (moradorNome() || listaMoradores()[0])">{{ nome }}</option>
+            } @empty {
+              <option value="">Nenhum nome guardado ainda</option>
+            }
+          </select>
+        </div>
+      } @else {
+      <div class="campo">
+        <label for="apartamento">Apartamento</label>
+        <select id="apartamento" [value]="apartamentoId() ?? ''" (change)="escolherApartamento($event)">
+          @for (apto of listaApartamentos(); track apto.id) {
+            <option [value]="apto.id" [selected]="apto.id === apartamentoId()">
+              {{ apto.numero }}{{ apto.ativo ? '' : ' (inativo)' }}
+            </option>
+          }
+        </select>
+      </div>
+      }
+      <div class="campo">
+        <label for="de">De</label>
+        <input type="month" id="de" [value]="de()" (change)="de.set(valorDe($event))">
+      </div>
+      <div class="campo">
+        <label for="ate">Até</label>
+        <input type="month" id="ate" [value]="ate()" (change)="ate.set(valorDe($event))">
+      </div>
+      @if (de() || ate()) {
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="limparPeriodo()">
+          Todos os meses
+        </button>
+      }
+    } @else {
+      <div class="campo">
+        <label for="mes">Mês</label>
+        <input type="month" id="mes" [value]="mes()" (change)="valorDe($event) && mes.set(valorDe($event))">
+      </div>
+    }
+
+    <div class="filtros-historico__acoes">
+      <button type="button" class="botao botao--pequeno botao--contorno" [disabled]="!relatorio()?.linhas?.length"
+              (click)="baixarPlanilha()">
+        Baixar planilha (Excel)
+      </button>
+      <button type="button" class="botao botao--pequeno" [disabled]="!relatorio()?.linhas?.length"
+              (click)="imprimir()">
+        Imprimir ou salvar PDF
+      </button>
+    </div>
+  </div>
+</section>
+
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+<section class="cartao relatorio">
+  <div class="relatorio__cabecalho">
+    <h2>{{ cabecalho().titulo }}</h2>
+    @for (linha of cabecalho().linhas; track linha) {
+      <p class="dica">{{ linha }}</p>
+    }
+    <p class="dica so-imprimir">ImovelConta · gerado em {{ geradoEm }}</p>
+  </div>
+
+  @if (carregando()) {
+    <p class="vazio">Carregando…</p>
+  } @else if (relatorio(); as rel) {
+    @if (rel.linhas.length) {
+      <div class="relatorio__totais">
+        <div><span class="dica">Cobrança do mês</span><strong>{{ rel.total | reais }}</strong></div>
+        <div><span class="dica">Pago</span><strong>{{ rel.pago | reais }}</strong></div>
+        <div>
+          <span class="dica">Em aberto</span>
+          <strong [class.texto-alerta]="rel.emAberto">{{ rel.emAberto | reais }}</strong>
+        </div>
+        @if (rel.temInternet) {
+          <div class="relatorio__totais-separado">
+            <span class="dica">Internet (separada)</span>
+            <strong>{{ rel.internet | reais }}</strong>
+            <span class="dica">
+              @if (rel.internetAberto) {
+                em aberto <span class="texto-alerta">{{ rel.internetAberto | reais }}</span>
+              } @else {
+                tudo pago
+              }
+            </span>
+          </div>
+        }
+      </div>
+
+      @if (rel.temInternet) {
+        <p class="legenda-cores">
+          <span class="dica">Cores da internet:</span>
+          <span class="valor-situacao valor-situacao--paga">verde = paga</span>
+          <span class="valor-situacao valor-situacao--aberta">amarelo = em aberto</span>
+        </p>
+      }
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-resumo">
+          <thead>
+            <tr>
+              <th>{{ linhasPorMes() ? 'Mês' : 'Apto' }}</th>
+              <th>{{ porMorador() ? 'Apto' : 'Morador(a)' }}</th>
+              @for (coluna of rel.colunas; track coluna) {
+                <th>{{ nomeColuna[coluna] }}</th>
+              }
+              <th>Cobrança do mês</th>
+              <th>Em aberto</th>
+              @if (rel.temInternet) {
+                <th>Internet</th>
+              }
+              <th>Luz</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (linha of rel.linhas; track linha.rotulo) {
+              <tr [class.linha-vazia]="linha.vazio">
+                <td [attr.data-rotulo]="linhasPorMes() ? 'Mês' : 'Apto'"><strong>{{ linhasPorMes() ? (linha.rotulo | mesBr) : linha.rotulo }}</strong></td>
+                <td [attr.data-rotulo]="porMorador() ? 'Apto' : 'Morador(a)'">
+                  {{ (porMorador() ? linha.apto : linha.morador) ?? '—' }}
+                </td>
+                @for (coluna of rel.colunas; track coluna) {
+                  <td [attr.data-rotulo]="nomeColuna[coluna]">{{ linha.valores[coluna] | reais }}</td>
+                }
+                <td data-rotulo="Cobrança do mês"><strong>{{ linha.total | reais }}</strong></td>
+                <td data-rotulo="Em aberto">
+                  @if (linha.motivoFora === 'vazio') {
+                    <span class="etiqueta etiqueta--neutra" title="0 moradores e sem aluguel: a parte da água fica com a administração">Vazio · fora da soma</span>
+                  } @else if (linha.vazio) {
+                    <span class="etiqueta etiqueta--neutra" title="Sem aluguel e sem Morador(a): não é cobrança de ninguém">Fora da soma</span>
+                  } @else if (linha.emAberto) {
+                    <span class="etiqueta etiqueta--alerta">{{ linha.emAberto | reais }}</span>
+                  } @else if (linha.total) {
+                    <span class="etiqueta etiqueta--sucesso">Paga</span>
+                  }
+                </td>
+                @if (rel.temInternet) {
+                  <td data-rotulo="Internet">
+                    @if (linha.internet !== null) {
+                      <span class="valor-situacao" [class.valor-situacao--paga]="!linha.internetAberto"
+                            [class.valor-situacao--aberta]="linha.internetAberto"
+                            [title]="linha.internetAberto ? 'Em aberto' : 'Paga'">
+                        {{ linha.internet | reais }}
+                      </span>
+                    } @else {
+                      <span class="dica">—</span>
+                    }
+                  </td>
+                }
+                <td data-rotulo="Luz">
+                  @if (linha.luzId) {
+                    <a class="nao-imprimir" [href]="api.enderecoDoPdf(linha.luzId)" target="_blank" rel="noopener">Ver PDF</a>
+                    <span class="so-imprimir">Enviada</span>
+                  } @else {
+                    <span class="dica">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><strong>Total</strong></td>
+              <td></td>
+              @for (coluna of rel.colunas; track coluna) {
+                <td [attr.data-rotulo]="nomeColuna[coluna]"><strong>{{ rel.totais[coluna] | reais }}</strong></td>
+              }
+              <td data-rotulo="Cobrança do mês"><strong>{{ rel.total | reais }}</strong></td>
+              <td data-rotulo="Em aberto"><strong>{{ rel.emAberto | reais }}</strong></td>
+              @if (rel.temInternet) {
+                <td data-rotulo="Internet"><strong>{{ rel.internet | reais }}</strong></td>
+              }
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      @if (rel.detalhes.length) {
+        <h3 class="relatorio__subtitulo">Cobranças</h3>
+        <div class="tabela-rolagem">
+          <table class="tabela-cartoes tabela-resumo">
+            <thead>
+              <tr>
+                <th>{{ linhasPorMes() ? 'Mês' : 'Apto' }}</th>
+                <th>Conta</th>
+                <th>Vencimento</th>
+                <th>Valor</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of rel.detalhes; track $index) {
+                <tr>
+                  <td [attr.data-rotulo]="linhasPorMes() ? 'Mês' : 'Apto'">{{ linhasPorMes() ? (d.rotulo | mesBr) : d.rotulo }}</td>
+                  <td data-rotulo="Conta">{{ d.conta }}</td>
+                  <td data-rotulo="Vencimento">{{ d.vencimento | dataBr }}</td>
+                  <td data-rotulo="Valor">{{ d.valor | reais }}</td>
+                  <td data-rotulo="Situação">
+                    @switch (d.situacao) {
+                      @case ('paga') {
+                        <span class="etiqueta etiqueta--sucesso">Paga</span>
+                        @if (d.pagaEm) {
+                          <span class="dica"> em {{ d.pagaEm | dataBr }}</span>
+                        }
+                      }
+                      @case ('vencida') {
+                        <span class="etiqueta etiqueta--erro">Vencida</span>
+                        @if (d.falta < d.valor) {
+                          <span class="dica"> falta {{ d.falta | reais }}</span>
+                        }
+                      }
+                      @default {
+                        <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                        @if (d.falta < d.valor) {
+                          <span class="dica"> falta {{ d.falta | reais }}</span>
+                        }
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <p class="vazio">
+        {{ porMorador() ? 'Nenhuma cobrança com este nome no período.'
+           : porApartamento() ? 'Nenhuma cobrança deste apartamento no período.' : 'Nada lançado neste mês.' }}
+      </p>
+    }
+  } @else {
+    <p class="vazio">
+      {{ porMorador() ? 'Ainda não há nomes guardados nas cobranças.' : 'Cadastre um apartamento para ver o histórico.' }}
+    </p>
+  }
+</section>

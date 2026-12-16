@@ -1,0 +1,62 @@
+<div class="caixa-login cartao">
+  <div class="logo-login">
+    <app-logotipo />
+    <span>ImovelConta</span>
+  </div>
+
+  <h1>Entrar</h1>
+  <p class="subtitulo">Use seu e-mail ou nome de usuário e a sua senha.</p>
+
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="entrar()">
+    <div class="campo">
+      <label for="identificador">E-mail ou usuário</label>
+      <input type="text" id="identificador" formControlName="identificador"
+             autocomplete="username" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div class="campo">
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" formControlName="senha" autocomplete="current-password">
+    </div>
+
+    <button type="submit" class="botao botao--largo" [disabled]="enviando()">
+      {{ enviando() ? 'Entrando...' : 'Entrar' }}
+    </button>
+  </form>
+
+  <p class="esqueci">
+    <button type="button" class="link" (click)="abrirPedido()">Esqueci minha senha</button>
+  </p>
+
+  @if (mostrarPedido()) {
+    @if (pedidoEnviado()) {
+      <div class="aviso aviso--sucesso">
+        Pedido enviado! A administração do prédio vai te passar uma senha provisória.
+        Ao entrar com ela, você vai criar uma senha só sua.
+      </div>
+    } @else {
+      <div class="aviso aviso--info">
+        <p>Digite seu e-mail ou usuário. A administração vai receber o pedido e te passar uma senha provisória.</p>
+
+        @if (erroPedido()) {
+          <div class="aviso aviso--erro">{{ erroPedido() }}</div>
+        }
+
+        <form [formGroup]="formPedido" (ngSubmit)="pedirNovaSenha()">
+          <div class="campo">
+            <label for="identificador_pedido">E-mail ou usuário</label>
+            <input type="text" id="identificador_pedido" formControlName="identificador"
+                   autocapitalize="none" spellcheck="false">
+          </div>
+          <button type="submit" class="botao botao--largo">Pedir nova senha</button>
+        </form>
+      </div>
+    }
+  }
+</div>
+
+<p class="dica texto-centro">Veja como cuidamos dos seus dados na página de <a routerLink="/privacidade">Privacidade</a>.</p>
