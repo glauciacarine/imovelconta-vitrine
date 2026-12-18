@@ -8,6 +8,17 @@ Projeto real, em uso, feito por **Glaucia Carine** do levantamento de requisitos
 Este repositório é a versão de vitrine: o código é o mesmo, mas **todos os dados são fictícios**
 (gerados por `python -m app.dados_demo`). Nenhuma pessoa, endereço, conta ou valor real aparece aqui.
 
+## Demonstração online
+
+**https://demo.imovelconta.com.br**
+
+| Perfil | Usuário | Senha |
+| --- | --- | --- |
+| Administração | `admin` | `demo1234` |
+| Moradoras | `ana`, `eduarda` ou `fernanda` | `demo1234` |
+
+Os dados são fictícios e são recriados automaticamente todos os dias.
+
 ![Painel da administração com as pendências](docs/telas/01-painel-pendencias.png)
 
 ## O problema
