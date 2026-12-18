@@ -14,7 +14,12 @@ DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{CAMINHO_BANCO}")
 # PDFs das contas. Ficam fora do Git e fora de qualquer pasta pública:
 # só são entregues pela API, para quem tem permissão.
 PASTA_CONTAS = BASE_DIR / "arquivos" / "contas"
-TAMANHO_MAXIMO_PDF = 10 * 1024 * 1024  # 10 MB
+# Limites dos PDFs enviados. Na vitrine (demonstração pública) ficam pequenos,
+# para ninguém lotar o disco do servidor; dá para mudar pelo ambiente.
+PDF_MAXIMO_MB = float(os.getenv("PDF_MAXIMO_MB", "1"))
+TAMANHO_MAXIMO_PDF = int(PDF_MAXIMO_MB * 1024 * 1024)
+# Espaço total da pasta de PDFs; "0" = sem limite
+ESPACO_PDFS_MB = float(os.getenv("ESPACO_PDFS_MB", "20"))
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:

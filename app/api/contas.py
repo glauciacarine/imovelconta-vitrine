@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
-from app.config import PASTA_CONTAS, TAMANHO_MAXIMO_PDF
+from app.config import ESPACO_PDFS_MB, PASTA_CONTAS, PDF_MAXIMO_MB, TAMANHO_MAXIMO_PDF
 from app.leitura_pdf import encontrar_apartamentos, ucs_do_apartamento, encontrar_vencimento, extrair_texto, ler_conta_de_agua
 from app.database import get_db
 from app.models import TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
@@ -103,15 +103,28 @@ def _buscar(db: Session, conta_id: int) -> Conta:
     return conta
 
 
+def espaco_esgotado(tamanho: int) -> str | None:
+    """Mensagem de erro se gravar mais este PDF passar do espaço total permitido."""
+    if not ESPACO_PDFS_MB:
+        return None
+    ocupado = sum(f.stat().st_size for f in PASTA_CONTAS.glob("*.pdf")) if PASTA_CONTAS.exists() else 0
+    if ocupado + tamanho > ESPACO_PDFS_MB * 1024 * 1024:
+        return "Espaço de demonstração cheio. Os arquivos são apagados todos os dias de madrugada."
+    return None
+
+
 async def _salvar_pdf(arquivo: UploadFile) -> str:
     """Confere se é mesmo um PDF, grava com um nome aleatório e devolve esse nome."""
     conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
     if len(conteudo) > TAMANHO_MAXIMO_PDF:
-        erro("O PDF é grande demais (máximo de 10 MB).")
+        erro(f"O PDF é grande demais (máximo de {PDF_MAXIMO_MB:g} MB).")
     # Todo PDF começa com "%PDF-". Não confiamos só no nome do arquivo.
     if not conteudo.startswith(b"%PDF-"):
         erro("O arquivo precisa ser um PDF.")
 
+    mensagem_espaco = espaco_esgotado(len(conteudo))
+    if mensagem_espaco:
+        erro(mensagem_espaco, 507)
     PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
     nome = f"{uuid.uuid4().hex}.pdf"  # aleatório: ninguém adivinha o nome de outra conta
     (PASTA_CONTAS / nome).write_bytes(conteudo)
@@ -226,7 +239,7 @@ async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db
     """
     conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
     if len(conteudo) > TAMANHO_MAXIMO_PDF:
-        erro("O PDF é grande demais (máximo de 10 MB).")
+        erro(f"O PDF é grande demais (máximo de {PDF_MAXIMO_MB:g} MB).")
     if not conteudo.startswith(b"%PDF-"):
         erro("O arquivo precisa ser um PDF.")
 
@@ -309,7 +322,7 @@ async def anexar_pdf_agua(
 
     conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
     if len(conteudo) > TAMANHO_MAXIMO_PDF:
-        erro("O PDF é grande demais (máximo de 10 MB).")
+        erro(f"O PDF é grande demais (máximo de {PDF_MAXIMO_MB:g} MB).")
     if not conteudo.startswith(b"%PDF-"):
         erro("O arquivo precisa ser um PDF.")
     texto, mensagem = extrair_texto(conteudo, layout=True)
@@ -321,6 +334,9 @@ async def anexar_pdf_agua(
         erro(f"O PDF é da fatura de {fatura[5:]}/{fatura[:4]}, que entra na cobrança de "
              f"{mes_seguinte(fatura)[5:]}/{mes_seguinte(fatura)[:4]}, e não na de {referencia[5:]}/{referencia[:4]}.")
 
+    mensagem_espaco = espaco_esgotado(len(conteudo))
+    if mensagem_espaco:
+        erro(mensagem_espaco, 507)
     PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
     nome = f"{uuid.uuid4().hex}.pdf"
     (PASTA_CONTAS / nome).write_bytes(conteudo)
@@ -354,7 +370,7 @@ async def luz_automatica(
 
     conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
     if len(conteudo) > TAMANHO_MAXIMO_PDF:
-        erro("o PDF é grande demais (máximo de 10 MB)")
+        erro(f"o PDF é grande demais (máximo de {PDF_MAXIMO_MB:g} MB)")
     if not conteudo.startswith(b"%PDF-"):
         erro("o arquivo não é um PDF")
 
@@ -381,6 +397,9 @@ async def luz_automatica(
 
     vencimento_lido = encontrar_vencimento(texto)
 
+    mensagem_espaco = espaco_esgotado(len(conteudo))
+    if mensagem_espaco:
+        erro(mensagem_espaco, 507)
     PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
     nome = f"{uuid.uuid4().hex}.pdf"
     (PASTA_CONTAS / nome).write_bytes(conteudo)

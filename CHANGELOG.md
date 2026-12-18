@@ -4,6 +4,9 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 
 ## Dezembro de 2026
 
+### Adicionado (v32)
+- **Limite de espaço para os PDFs da demonstração pública:** até 1 MB por arquivo e 20 MB no total. Passou disso, a vitrine recusa novos envios com a mensagem "Espaço de demonstração cheio" até a limpeza diária. Os limites mudam pelas variáveis `PDF_MAXIMO_MB` e `ESPACO_PDFS_MB` (`0` = sem limite).
+
 ### Adicionado (v31)
 - **Acerto de saída visível só quando a administração quer:** a caixa "Mostrar este acerto para o(a) morador(a) no painel". Sem marcar, o acerto fica salvo e só a administração vê. Os acertos que já existiam continuam visíveis.
 - **Água remanescente sugerida:** a parte do apartamento na última conta de água ÷ 30 × dias morados, com o botão "Usar a sugestão". O valor pode ser ajustado.
