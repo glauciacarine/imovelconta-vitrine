@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AcessosEVisitas,
   Administradora,
   AdministradoraCriada,
   AdministradoraEntrada,
@@ -167,6 +168,11 @@ export class ApiService {
 
   criarMorador(dados: MoradorEntrada): Observable<Morador> {
     return this.http.post<Morador>(this.moradores, dados);
+  }
+
+  /** Acessos e visitas (só o usuário master). */
+  acessosEVisitas(): Observable<AcessosEVisitas> {
+    return this.http.get<AcessosEVisitas>('/api/admin/acessos');
   }
 
   /** Guarda no histórico um apartamento onde a pessoa já morou (não muda o atual). */

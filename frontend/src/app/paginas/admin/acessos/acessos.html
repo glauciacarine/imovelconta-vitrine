@@ -1,0 +1,132 @@
+<div class="cabecalho-pagina">
+  <h1>Acessos e visitas</h1>
+  <p>Só você vê esta página. As suas próprias entradas não entram na conta.</p>
+</div>
+
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+@if (carregando()) {
+  <p class="vazio">Carregando…</p>
+} @else if (dados(); as d) {
+  <section class="cartao">
+    <h2>Entradas no sistema</h2>
+    <p class="dica">
+      Cada vez que alguém faz login.
+      @if (d.entradas.desde) {
+        Contando desde {{ d.entradas.desde | dataBr }}.
+      }
+    </p>
+    <div class="numeros-acesso">
+      <div><span class="dica">Hoje</span><strong>{{ d.entradas.hoje }}</strong></div>
+      <div><span class="dica">Últimos 7 dias</span><strong>{{ d.entradas.ultimos_7 }}</strong></div>
+      <div><span class="dica">Últimos 30 dias</span><strong>{{ d.entradas.ultimos_30 }}</strong></div>
+      <div><span class="dica">Total</span><strong>{{ d.entradas.total }}</strong></div>
+    </div>
+
+    <h3 class="subtitulo-secao">Por dia, nos últimos 30 dias</h3>
+    <div class="barras-dia" role="img" [attr.aria-label]="'Entradas por dia nos últimos 30 dias: ' + d.entradas.ultimos_30 + ' no total'">
+      @for (dia of d.entradas.por_dia; track dia.data) {
+        <div class="barras-dia__coluna" [attr.title]="(dia.data | dataBr) + ': ' + dia.entradas + (dia.entradas === 1 ? ' entrada' : ' entradas')">
+          <div class="barras-dia__barra" [style.height.%]="altura(dia.entradas ?? 0, maiorEntrada())"></div>
+        </div>
+      }
+    </div>
+    <div class="barras-dia__eixo dica">
+      <span>{{ diaMes(d.entradas.por_dia[0].data) }}</span><span>hoje</span>
+    </div>
+
+    <details class="detalhes-tabela">
+      <summary>Ver por mês</summary>
+      <div class="tabela-rolagem">
+        <table class="tabela-compacta">
+          <thead><tr><th>Mês</th><th>Entradas</th></tr></thead>
+          <tbody>
+            @for (mes of d.entradas.por_mes; track mes.mes) {
+              <tr><td>{{ mes.mes | mesBr }}</td><td>{{ mes.entradas }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <h3 class="subtitulo-secao">Por pessoa</h3>
+    @if (d.entradas.por_pessoa.length) {
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-compacta">
+          <thead><tr><th>Nome</th><th>Apto</th><th>Entradas</th><th>Última entrada</th></tr></thead>
+          <tbody>
+            @for (p of d.entradas.por_pessoa; track $index) {
+              <tr>
+                <td data-rotulo="Nome">
+                  {{ p.nome }}
+                  @if (p.administrador) {
+                    <span class="etiqueta etiqueta--neutra">Administrador</span>
+                  }
+                </td>
+                <td data-rotulo="Apto">{{ p.apartamento || '–' }}</td>
+                <td data-rotulo="Entradas">{{ p.entradas }}</td>
+                <td data-rotulo="Última entrada">{{ p.ultima | dataHora }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="vazio">Ninguém entrou ainda desde que a contagem começou.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>Visitas aos sites</h2>
+    <p class="dica">
+      Quem abriu o site, mesmo sem fazer login. Os números vêm do Cloudflare (Web Analytics) e são atualizados a cada 10 minutos.
+    </p>
+    @if (!d.visitas.configurado) {
+      <div class="aviso aviso--alerta">
+        As visitas ainda não estão ligadas. Falta colocar o token só de leitura do Cloudflare no arquivo .env do servidor
+        (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_SITE_TAG).
+      </div>
+    } @else if (d.visitas.erro) {
+      <div class="aviso aviso--erro">{{ d.visitas.erro }}</div>
+    } @else if (!d.visitas.hosts.length) {
+      <p class="vazio">Nenhuma visita nos últimos 30 dias.</p>
+    } @else {
+      @for (site of d.visitas.hosts; track site.host) {
+        <div class="site-visitas">
+          <h3 class="subtitulo-secao">{{ site.host }}</h3>
+          <div class="numeros-acesso">
+            <div><span class="dica">Hoje</span><strong>{{ site.visitas_hoje }}</strong></div>
+            <div><span class="dica">Últimos 7 dias</span><strong>{{ site.visitas_7 }}</strong></div>
+            <div><span class="dica">Últimos 30 dias</span><strong>{{ site.visitas_30 }}</strong></div>
+            <div><span class="dica">Páginas vistas (30 dias)</span><strong>{{ site.paginas_30 }}</strong></div>
+          </div>
+          <div class="barras-dia" role="img" [attr.aria-label]="'Visitas por dia em ' + site.host + ': ' + site.visitas_30 + ' em 30 dias'">
+            @for (dia of site.por_dia; track dia.data) {
+              <div class="barras-dia__coluna" [attr.title]="(dia.data | dataBr) + ': ' + dia.visitas + (dia.visitas === 1 ? ' visita' : ' visitas') + ', ' + dia.paginas + ' páginas'">
+                <div class="barras-dia__barra" [style.height.%]="altura(dia.visitas ?? 0, maiorVisita(site.por_dia))"></div>
+              </div>
+            }
+          </div>
+          <div class="barras-dia__eixo dica">
+            <span>{{ diaMes(site.por_dia[0].data) }}</span><span>hoje</span>
+          </div>
+          <details class="detalhes-tabela">
+            <summary>Ver por dia</summary>
+            <div class="tabela-rolagem">
+              <table class="tabela-compacta">
+                <thead><tr><th>Dia</th><th>Visitas</th><th>Páginas vistas</th></tr></thead>
+                <tbody>
+                  @for (dia of site.por_dia; track dia.data) {
+                    <tr><td>{{ dia.data | dataBr }}</td><td>{{ dia.visitas }}</td><td>{{ dia.paginas }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      }
+    }
+  </section>
+}

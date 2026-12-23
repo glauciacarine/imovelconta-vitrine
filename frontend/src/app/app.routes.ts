@@ -139,6 +139,11 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/admin/historico/historico').then((m) => m.Historico),
       },
       {
+        path: 'acessos',
+        title: 'Acessos e visitas' + sufixo,
+        loadComponent: () => import('./paginas/admin/acessos/acessos').then((m) => m.Acessos),
+      },
+      {
         path: 'pix',
         title: 'Pix' + sufixo,
         loadComponent: () => import('./paginas/admin/pix/pix').then((m) => m.Pix),

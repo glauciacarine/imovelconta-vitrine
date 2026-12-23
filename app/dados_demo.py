@@ -16,6 +16,7 @@ Logins (senha de todos: demo1234):
     fernanda - moradora do 202, de saída (tem acerto de saída)
 """
 
+import os
 import shutil
 import sys
 from datetime import date, datetime, timedelta
@@ -185,6 +186,13 @@ def criar(db) -> None:
     hash_senha = gerar_hash_senha(SENHA)
     db.add(Usuario(nome="Administração Demo", login="admin", email="admin@exemplo.com", senha_hash=hash_senha,
                    ativo=True, administrador=True, principal=False, trocar_senha=False))
+    # Usuário master da vitrine (só o dono do site): vem do ambiente do servidor, nunca do código.
+    # É recriado a cada limpeza diária; o login "admin" da demonstração não vê nem mexe nele.
+    login_master, senha_master = os.getenv("MASTER_LOGIN", "").strip().lower(), os.getenv("MASTER_SENHA", "")
+    if login_master and len(senha_master) >= 8:
+        db.add(Usuario(nome=os.getenv("MASTER_NOME", "Master"), login=login_master, email=None,
+                       senha_hash=gerar_hash_senha(senha_master), ativo=True, administrador=True, master=True,
+                       principal=False, trocar_senha=False))
     pessoas: dict[str, Usuario] = {}
     for login, nome, numero, principal in PESSOAS:
         u = Usuario(nome=nome, login=login, email=f"{login}@exemplo.com", senha_hash=hash_senha, ativo=True,

@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 from app.api.dependencias import erro, usuario_logado
 from app.api.esquemas import LoginEntrada, Ok, PedidoDeSenhaEntrada, TrocaDeSenha, UsuarioSessao
 from app.database import get_db
-from app.models import PedidoSenha, Usuario
-from app.regras import acesso_encerrado, pode_entrar
+from app.models import Apartamento, PedidoSenha, Usuario
+from app.estatisticas import registrar_entrada
+from app.regras import acesso_encerrado, apartamento_da_pessoa, pode_entrar
 from app.security import gerar_hash_senha, verificar_senha
 
 router = APIRouter(prefix="/auth", tags=["Login"])
@@ -32,6 +33,8 @@ def entrar(dados: LoginEntrada, request: Request, db: Session = Depends(get_db))
         erro("Seu acesso foi encerrado depois da data de saída do apartamento.", 403)
 
     request.session["usuario_id"] = usuario.id
+    numero = apartamento_da_pessoa(db, usuario.id)
+    registrar_entrada(usuario, db.get(Apartamento, numero).numero if numero else None)
     return usuario
 
 

@@ -27,6 +27,9 @@ def get_db():
 
 def atualizar_banco():
     """Acrescenta colunas novas em bancos criados antes delas existirem."""
+    if "master" not in {c["name"] for c in inspect(engine).get_columns("usuarios")}:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE usuarios ADD COLUMN master BOOLEAN NOT NULL DEFAULT 0"))
     # Moradia guardada na pessoa: nº de pessoas e quem morava junto (o apartamento muda de gente;
     # o histórico de quem saiu, não). Na primeira vez, quem mora hoje recebe o número do apartamento
     # e os nomes do antigo campo "Outros moradores" do apartamento.

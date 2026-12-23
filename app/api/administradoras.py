@@ -31,7 +31,7 @@ def _em_resposta(usuario: Usuario, admin: Usuario) -> dict:
 def _buscar_outra(db: Session, usuario_id: int, admin: Usuario) -> Usuario:
     """Busca outra administradora. Ninguém mexe na própria conta por aqui."""
     usuario = db.get(Usuario, usuario_id)
-    if usuario is None or not usuario.administrador:
+    if usuario is None or not usuario.administrador or (usuario.master and not admin.master):
         erro("Administrador não encontrado.", 404)
     if usuario.id == admin.id:
         erro("Para a sua própria conta, use Trocar senha no menu.")
@@ -41,6 +41,8 @@ def _buscar_outra(db: Session, usuario_id: int, admin: Usuario) -> Usuario:
 @router.get("", response_model=list[esquemas.Administradora])
 def listar(admin: Usuario = Depends(administradora_da_api), db: Session = Depends(get_db)):
     administradoras = db.query(Usuario).filter(Usuario.administrador == True).all()  # noqa: E712
+    # o master não aparece para os outros Administradores
+    administradoras = [u for u in administradoras if not u.master or admin.master]
     administradoras.sort(key=lambda u: chave_texto(u.nome))
     return [_em_resposta(u, admin) for u in administradoras]
 
@@ -84,7 +86,7 @@ def editar(
 ):
     """Edita nome, e-mail e usuário. Vale também para a própria conta."""
     usuario = db.get(Usuario, usuario_id)
-    if usuario is None or not usuario.administrador:
+    if usuario is None or not usuario.administrador or (usuario.master and not admin.master):
         erro("Administrador não encontrado.", 404)
 
     nome = dados.nome.strip()

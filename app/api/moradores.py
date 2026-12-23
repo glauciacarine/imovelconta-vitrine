@@ -109,9 +109,10 @@ def _gravar_mudanca(usuario: Usuario, dados: esquemas.MoradorEntrada) -> None:
         erro("A data de saída não pode ser antes da data de chegada.")
 
 
-def _buscar(db: Session, usuario_id: int) -> Usuario:
+def _buscar(db: Session, usuario_id: int, admin: Usuario | None = None) -> Usuario:
+    """A pessoa pelo id. O master só aparece para ele mesmo (os outros Administradores não mexem nele)."""
     usuario = db.get(Usuario, usuario_id)
-    if usuario is None:
+    if usuario is None or (usuario.master and not (admin is not None and admin.master)):
         erro("Morador(a) não encontrado(a).", 404)
     return usuario
 
@@ -129,6 +130,7 @@ def listar(
     db: Session = Depends(get_db),
 ):
     usuarios = sorted(db.query(Usuario).all(), key=lambda u: chave_texto(u.nome))
+    usuarios = [u for u in usuarios if not u.master or admin.master]  # o master não aparece para os outros
     sugestoes = sugestoes_por_pessoa(db, usuarios)
     return [_em_resposta(db, u, sugestoes=sugestoes) for u in usuarios]
 
@@ -180,7 +182,7 @@ def detalhar(
     admin: Usuario = Depends(administradora_da_api),
     db: Session = Depends(get_db),
 ):
-    return _em_resposta(db, _buscar(db, usuario_id), detalhe=True)
+    return _em_resposta(db, _buscar(db, usuario_id, admin), detalhe=True)
 
 
 @router.put("/{usuario_id}", response_model=esquemas.Morador)
@@ -190,7 +192,7 @@ def atualizar(
     admin: Usuario = Depends(administradora_da_api),
     db: Session = Depends(get_db),
 ):
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     nome, email, login = _limpar(dados)
 
     # ---- Conferências (nada é alterado antes de passar por todas) ----
@@ -243,7 +245,7 @@ def ativar_ou_desativar(
     admin: Usuario = Depends(administradora_da_api),
     db: Session = Depends(get_db),
 ):
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     if usuario.id == admin.id:
         erro("Você não pode desativar a sua própria conta.")
 
@@ -259,7 +261,7 @@ def gerar_senha_provisoria_para(
     db: Session = Depends(get_db),
 ):
     """Cria uma senha aleatória. A pessoa entra com ela e é obrigada a criar a própria."""
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     if usuario.id == admin.id:
         erro("Para a sua própria conta, use Trocar senha no menu.")
 
@@ -283,7 +285,7 @@ def excluir(
     admin: Usuario = Depends(administradora_da_api),
     db: Session = Depends(get_db),
 ):
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
 
     # Administradoras não podem ser excluídas por aqui (evita apagar o próprio acesso)
     if usuario.administrador or usuario.id == admin.id:
@@ -314,7 +316,7 @@ def trocar_de_apartamento(
     da troca. Ela deixa de contar no antigo (as cobranças novas de lá não levam mais o nome dela);
     se ninguém mais mora lá, o nº de moradores do antigo vai a 0.
     """
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     if usuario.administrador:
         erro("Administrador não mora em apartamento.")
     antigo_id = apartamento_da_pessoa(db, usuario.id)
@@ -383,7 +385,7 @@ def registrar_moradia_anterior(
 ):
     """Guarda no histórico um apartamento onde a pessoa já morou. Não muda o apartamento atual,
     as cobranças nem o nº de moradores de nenhum apartamento: é só histórico."""
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     if usuario.administrador:
         erro("Administrador não mora em apartamento.")
     if db.get(Apartamento, dados.apartamento_id) is None:
@@ -424,7 +426,7 @@ def excluir_moradia_anterior(
     db: Session = Depends(get_db),
 ):
     """Tira um apartamento do histórico (registrado errado). Não muda o apartamento atual."""
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     moradia = db.get(MoradiaAnterior, moradia_id)
     if moradia is None or moradia.usuario_id != usuario.id:
         erro("Apartamento do histórico não encontrado.", 404)
@@ -441,7 +443,7 @@ def ignorar_sugestao(
     db: Session = Depends(get_db),
 ):
     """A sugestão não é desta pessoa (nome parecido, por exemplo): não aparece mais."""
-    usuario = _buscar(db, usuario_id)
+    usuario = _buscar(db, usuario_id, admin)
     db.add(SugestaoIgnorada(usuario_id=usuario.id, apartamento_id=dados.apartamento_id,
                             de=dados.de[:7], ate=dados.ate[:7]))
     db.commit()

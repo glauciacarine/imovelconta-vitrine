@@ -1232,3 +1232,16 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 .historico-apartamentos__botoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .filtro-moradores { margin: 0 0 12px; }
 .historico-apartamentos strong { margin-right: 8px; }
+
+/* Acessos e visitas (só o master): números em destaque e barras por dia */
+.numeros-acesso { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+.numeros-acesso > div { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.numeros-acesso strong { font-size: 1.5rem; }
+.barras-dia { display: flex; align-items: flex-end; gap: 2px; height: 90px; border-bottom: 1px solid var(--cor-borda); }
+.barras-dia__coluna { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 0; cursor: default; }
+.barras-dia__coluna:hover .barras-dia__barra { background: var(--cor-primaria-escura); }
+.barras-dia__barra { width: 100%; background: var(--cor-primaria); border-radius: 4px 4px 0 0; }
+.barras-dia__eixo { display: flex; justify-content: space-between; margin-top: 4px; }
+.detalhes-tabela { margin: 12px 0 4px; }
+.detalhes-tabela summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; }
+.site-visitas + .site-visitas { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--cor-borda); }

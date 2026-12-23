@@ -71,6 +71,9 @@
             </div>
 
             <a routerLink="/admin/avisos" routerLinkActive="ativo">Avisos</a>
+            @if (usuario.master) {
+              <a routerLink="/admin/acessos" routerLinkActive="ativo">Acessos</a>
+            }
           } @else {
             <a routerLink="/historico-contas" routerLinkActive="ativo">Histórico de contas</a>
             <a routerLink="/itens" routerLinkActive="ativo">Itens emprestados</a>

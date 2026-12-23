@@ -8,6 +8,7 @@ export interface UsuarioSessao {
   nome: string;
   administrador: boolean;
   trocar_senha: boolean; // entrou com senha provisória: precisa criar a própria
+  master?: boolean; // vê o menu Acessos e visitas
 }
 
 // ---------- Pedidos de nova senha ("Esqueci minha senha") ----------
@@ -571,4 +572,31 @@ export interface ChavePixEntrada {
   tipo: TipoPix;
   chave: string;
   nome: string;
+}
+
+// ---------- Acessos e visitas (só o usuário master) ----------
+
+export interface DiaContado {
+  data: string; // "AAAA-MM-DD"
+  entradas?: number;
+  visitas?: number;
+  paginas?: number;
+}
+
+export interface AcessosEVisitas {
+  entradas: {
+    hoje: number;
+    ultimos_7: number;
+    ultimos_30: number;
+    total: number;
+    desde: string | null;
+    por_dia: DiaContado[];
+    por_mes: { mes: string; entradas: number }[];
+    por_pessoa: { nome: string; login: string | null; apartamento: string | null; administrador: boolean; entradas: number; ultima: string }[];
+  };
+  visitas: {
+    configurado: boolean;
+    erro: string | null;
+    hosts: { host: string; visitas_hoje: number; visitas_7: number; visitas_30: number; paginas_30: number; por_dia: DiaContado[] }[];
+  };
 }

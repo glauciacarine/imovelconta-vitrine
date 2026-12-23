@@ -48,3 +48,17 @@ def test_cria_a_demonstracao(tmp_path, monkeypatch):
     from app.models import MoradiaAnterior
     anterior = db.query(MoradiaAnterior).one()
     assert anterior.apartamento.numero == "103" and anterior.usuario.login == "carla"
+
+
+def test_master_da_vitrine_vem_do_ambiente(tmp_path, monkeypatch):
+    monkeypatch.setattr(demo, "PASTA_CONTAS", tmp_path)
+    monkeypatch.setattr(demo, "PASTA_COMPROVANTES", tmp_path / "comprovantes")
+    monkeypatch.setenv("MASTER_LOGIN", "Dona")
+    monkeypatch.setenv("MASTER_SENHA", "uma-senha-bem-forte")
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    demo.criar(db)
+    master = db.query(Usuario).filter(Usuario.login == "dona").one()
+    assert master.master and master.administrador
+    assert not db.query(Usuario).filter(Usuario.login == "admin").one().master  # o admin público não é master

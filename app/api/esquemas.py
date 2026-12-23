@@ -30,6 +30,7 @@ class UsuarioSessao(Esquema):
     nome: str
     administrador: bool
     trocar_senha: bool  # True = entrou com senha provisória e precisa criar a sua
+    master: bool = False  # vê o menu Acessos e visitas
 
 
 class PedidoDeSenhaEntrada(BaseModel):

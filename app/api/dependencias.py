@@ -35,6 +35,13 @@ def administradora_da_api(usuario: Usuario = Depends(usuario_da_api)) -> Usuario
     return usuario
 
 
+def master_da_api(usuario: Usuario = Depends(usuario_da_api)) -> Usuario:
+    """Só o usuário master (marcado por comando no servidor)."""
+    if not getattr(usuario, "master", False):
+        raise HTTPException(status_code=404, detail="Página não encontrada.")
+    return usuario
+
+
 def erro(mensagem: str, status: int = 400):
     """Interrompe a requisição devolvendo {"detail": mensagem}."""
     raise HTTPException(status_code=status, detail=mensagem)
