@@ -155,7 +155,8 @@
                   · Apto {{ proximo.apartamento }}
                 }
               </span>
-              @if (chavePix(proximo.tipo); as pix) {
+              <!-- Pix só na cobrança gerada e ainda em aberto -->
+              @if (proximo.referencia && !proximo.paga && chavePix(proximo.tipo); as pix) {
                 <span class="pix-chave">
                   <span class="dica">Pix{{ pix.tipo_nome ? ' (' + pix.tipo_nome + ')' : '' }}:</span>
                   <span class="pix-chave__valor">{{ pix.chave_formatada }}</span>
