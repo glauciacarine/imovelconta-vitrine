@@ -140,6 +140,28 @@ export interface Morador {
   // Moradia, guardada na pessoa (fica no histórico de quem saiu)
   pessoas_no_apartamento?: number | null;
   moradores_junto?: string | null;
+  anteriores?: { apartamento_numero: string; data_saida: string }[]; // apartamentos onde já morou no prédio
+  tem_sugestao?: boolean; // há apartamentos anteriores encontrados nas cobranças
+}
+
+export interface SugestaoMoradia {
+  apartamento_id: number;
+  apartamento_numero: string;
+  de: string; // "AAAA-MM"
+  ate: string;
+  meses: number;
+  pessoas: number | null;
+}
+
+export interface MoradiaAnteriorEntrada {
+  apartamento_id: number;
+  data_chegada: string;
+  data_saida: string;
+  principal: boolean;
+  qtd_moradores: string;
+  moradores_junto: string; // um por linha
+  leitura_luz_chegada: string;
+  leitura_luz_saida: string;
 }
 
 export interface MoradiaAnterior {
@@ -168,6 +190,7 @@ export interface TrocaDeApartamento {
 export interface MoradorDetalhe extends Morador {
   qtd_moradores: number | null;
   moradias_anteriores?: MoradiaAnterior[]; // apartamentos onde já morou no prédio
+  sugestoes_moradias?: SugestaoMoradia[]; // encontradas nas cobranças, para registrar
   // Mudança (só a administração vê)
   leitura_luz_chegada?: number | null; // kWh
   leitura_luz_saida?: number | null;

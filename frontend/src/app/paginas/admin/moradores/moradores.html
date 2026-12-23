@@ -46,6 +46,24 @@
   </section>
 }
 
+@if (comSugestao().length) {
+  <div class="aviso aviso--alerta">
+    {{ comSugestao().length === 1 ? '1 pessoa tem' : comSugestao().length + ' pessoas têm' }} apartamentos anteriores
+    encontrados nas cobranças, ainda fora do histórico:
+    @for (m of comSugestao(); track m.id; let ultimo = $last) {
+      <a [routerLink]="['/admin/moradores', m.id]">{{ m.nome }}</a>{{ ultimo ? '.' : ',' }}
+    }
+    Abra o cadastro e confira em "Apartamentos no prédio".
+  </div>
+}
+
+<div class="filtro-moradores">
+  <label class="caixa-selecao">
+    <input type="checkbox" [checked]="soQuemTrocou()" (change)="soQuemTrocou.set($any($event.target).checked)">
+    Só quem trocou de apartamento
+  </label>
+</div>
+
 <div [class.grade]="!antigos()">
   <section class="cartao">
     @if (erroLista()) {
@@ -90,7 +108,12 @@
                     }
                   </div>
                 </td>
-                <td>{{ morador.apartamento_numero }}</td>
+                <td>
+                  {{ morador.apartamento_numero }}
+                  @for (antes of morador.anteriores ?? []; track $index) {
+                    <div class="dica">antes: {{ antes.apartamento_numero }} (até {{ antes.data_saida | dataBr }})</div>
+                  }
+                </td>
                 @if (antigos()) {
                   <td>
                     {{ morador.data_chegada ? (morador.data_chegada | dataBr) : '?' }} a {{ morador.data_saida | dataBr }}

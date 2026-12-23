@@ -1225,3 +1225,10 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 .historico-apartamentos { list-style: none; padding: 0; margin: 12px 0 16px; display: flex; flex-direction: column; gap: 10px; }
 .historico-apartamentos li { padding: 10px 12px; border: 1px solid var(--cor-borda); border-radius: var(--raio); }
 .historico-apartamentos li > strong { margin-right: 8px; }
+
+.historico-apartamentos li { position: relative; padding-right: 48px; }
+.historico-apartamentos__excluir { position: absolute; top: 8px; right: 8px; }
+.historico-apartamentos li.historico-apartamentos__sugestao { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-right: 12px; border-style: dashed; }
+.historico-apartamentos__botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.filtro-moradores { margin: 0 0 12px; }
+.historico-apartamentos strong { margin-right: 8px; }

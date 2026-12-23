@@ -64,11 +64,18 @@ export class Moradores implements OnInit {
     apartamento: (m) => m.apartamento_numero,
     situacao: (m) => (m.ativo ? 0 : 1), // ativos primeiro
   };
+  protected readonly soQuemTrocou = signal(false); // filtro: só quem já morou em outro apartamento do prédio
   protected readonly moradoresOrdenados = computed(() =>
     this.ordem.ordenar(
-      this.moradores().filter((m) => this.saiu(m) === this.antigos()),
+      this.moradores().filter(
+        (m) => this.saiu(m) === this.antigos() && (!this.soQuemTrocou() || !!m.anteriores?.length),
+      ),
       this.colunas,
     ),
+  );
+  /** Quem tem apartamentos anteriores encontrados nas cobranças e ainda fora do histórico. */
+  protected readonly comSugestao = computed(() =>
+    this.moradores().filter((m) => m.tem_sugestao && this.saiu(m) === this.antigos()),
   );
 
   protected readonly form = inject(NonNullableFormBuilder).group({

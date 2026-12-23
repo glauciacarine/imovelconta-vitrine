@@ -20,6 +20,7 @@ import {
   Item,
   ItemEntrada,
   Morador,
+  MoradiaAnteriorEntrada,
   MoradorDetalhe,
   Acerto,
   AvisoReajuste,
@@ -33,6 +34,7 @@ import {
   ChavePixEntrada,
   PagamentoInformado,
   Predio,
+  SugestaoMoradia,
   TrocaDeApartamento,
   PredioEntrada,
   SenhaProvisoria,
@@ -165,6 +167,21 @@ export class ApiService {
 
   criarMorador(dados: MoradorEntrada): Observable<Morador> {
     return this.http.post<Morador>(this.moradores, dados);
+  }
+
+  /** Guarda no histórico um apartamento onde a pessoa já morou (não muda o atual). */
+  registrarMoradiaAnterior(id: number, dados: MoradiaAnteriorEntrada): Observable<MoradorDetalhe> {
+    return this.http.post<MoradorDetalhe>(`/api/admin/moradores/${id}/moradias-anteriores`, dados);
+  }
+
+  excluirMoradiaAnterior(id: number, moradiaId: number): Observable<MoradorDetalhe> {
+    return this.http.delete<MoradorDetalhe>(`/api/admin/moradores/${id}/moradias-anteriores/${moradiaId}`);
+  }
+
+  ignorarSugestaoMoradia(id: number, sugestao: SugestaoMoradia): Observable<MoradorDetalhe> {
+    return this.http.post<MoradorDetalhe>(`/api/admin/moradores/${id}/sugestoes-moradias/ignorar`, {
+      apartamento_id: sugestao.apartamento_id, de: sugestao.de, ate: sugestao.ate,
+    });
   }
 
   /** Troca de apartamento sem sair do prédio: o antigo fica no histórico da pessoa. */

@@ -173,6 +173,9 @@ class Morador(Esquema):
     # Moradia, guardada na pessoa (fica no histórico de quem saiu)
     pessoas_no_apartamento: float | None = None
     moradores_junto: str | None = None
+    # Lista de Moradores(as): apartamentos anteriores e se há sugestões nas cobranças
+    anteriores: list["AnteriorResumo"] = []
+    tem_sugestao: bool = False
 
 
 class MoradiaAnteriorSaida(BaseModel):
@@ -186,6 +189,39 @@ class MoradiaAnteriorSaida(BaseModel):
     leitura_luz_saida: float | None
     pessoas_no_apartamento: float | None
     moradores_junto: str | None
+
+
+class SugestaoMoradia(BaseModel):
+    """Apartamento anterior encontrado nas cobranças (o nome da pessoa aparece lá)."""
+    apartamento_id: int
+    apartamento_numero: str
+    de: str  # "AAAA-MM"
+    ate: str
+    meses: int
+    pessoas: float | None  # o número da divisão da água naqueles meses
+
+
+class IgnorarSugestao(BaseModel):
+    apartamento_id: int
+    de: str  # "AAAA-MM"
+    ate: str
+
+
+class MoradiaAnteriorEntrada(BaseModel):
+    """Registrar um apartamento onde a pessoa já morou, sem mudar o atual."""
+    apartamento_id: int
+    data_chegada: str | None = None  # "AAAA-MM-DD"
+    data_saida: str
+    principal: bool = True
+    qtd_moradores: str | None = None
+    moradores_junto: str | None = None  # um por linha
+    leitura_luz_chegada: str | None = None
+    leitura_luz_saida: str | None = None
+
+
+class AnteriorResumo(BaseModel):
+    apartamento_numero: str
+    data_saida: date
 
 
 class TrocaDeApartamento(BaseModel):
@@ -202,6 +238,7 @@ class TrocaDeApartamento(BaseModel):
 class MoradorDetalhe(Morador):
     qtd_moradores: float | None = None  # da pessoa; sem ele, o do apartamento
     moradias_anteriores: list[MoradiaAnteriorSaida] = []  # apartamentos onde já morou no prédio
+    sugestoes_moradias: list[SugestaoMoradia] = []  # encontradas nas cobranças, para registrar
     # Mudança (só a administração vê)
     leitura_luz_chegada: float | None = None
     leitura_luz_saida: float | None = None

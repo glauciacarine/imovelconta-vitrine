@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro
 from app.database import get_db
-from app.models import (AcertoSaida, Apartamento, MoradiaAnterior, PagamentoInformado, PedidoSenha, Usuario,
-                        UsuarioApartamento)
+from app.historico_moradias import sugestoes_por_pessoa
+from app.models import (AcertoSaida, Apartamento, MoradiaAnterior, PagamentoInformado, PedidoSenha,
+                        SugestaoIgnorada, Usuario, UsuarioApartamento)
 from app.regras import (
     apartamento_da_pessoa,
     chave_texto,
@@ -23,13 +24,20 @@ from app.security import gerar_hash_senha, gerar_senha_provisoria
 router = APIRouter(prefix="/admin/moradores", tags=["Moradores(as)"])
 
 
-def _em_resposta(db: Session, usuario: Usuario, detalhe: bool = False) -> dict:
+def _em_resposta(db: Session, usuario: Usuario, detalhe: bool = False, sugestoes: dict | None = None) -> dict:
     """Junta os dados da pessoa com o apartamento dela."""
     apartamento_id = apartamento_da_pessoa(db, usuario.id)
     apartamento = db.get(Apartamento, apartamento_id) if apartamento_id else None
     dados = esquemas.Morador.model_validate(usuario).model_dump()
     dados["apartamento_id"] = apartamento_id
     dados["apartamento_numero"] = apartamento.numero if apartamento else None
+    dados["anteriores"] = [
+        {"apartamento_numero": m.apartamento.numero, "data_saida": m.data_saida}
+        for m in db.query(MoradiaAnterior).filter(MoradiaAnterior.usuario_id == usuario.id)
+        .order_by(MoradiaAnterior.data_saida.desc())
+    ]
+    if sugestoes is not None:
+        dados["tem_sugestao"] = bool(sugestoes.get(usuario.id))
     if detalhe:
         # O número guardado na pessoa; para quem mora hoje e ainda não tem, o do apartamento
         proprio = usuario.pessoas_no_apartamento
@@ -50,6 +58,7 @@ def _em_resposta(db: Session, usuario: Usuario, detalhe: bool = False) -> dict:
             | {"apartamento_numero": m.apartamento.numero}
             for m in anteriores
         ]
+        dados["sugestoes_moradias"] = sugestoes_por_pessoa(db, [usuario]).get(usuario.id, [])
     return dados
 
 
@@ -120,7 +129,8 @@ def listar(
     db: Session = Depends(get_db),
 ):
     usuarios = sorted(db.query(Usuario).all(), key=lambda u: chave_texto(u.nome))
-    return [_em_resposta(db, u) for u in usuarios]
+    sugestoes = sugestoes_por_pessoa(db, usuarios)
+    return [_em_resposta(db, u, sugestoes=sugestoes) for u in usuarios]
 
 
 @router.post("", response_model=esquemas.Morador, status_code=201)
@@ -282,6 +292,7 @@ def excluir(
     db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id).delete()
     db.query(PedidoSenha).filter(PedidoSenha.usuario_id == usuario.id).delete()
     db.query(MoradiaAnterior).filter(MoradiaAnterior.usuario_id == usuario.id).delete()
+    db.query(SugestaoIgnorada).filter(SugestaoIgnorada.usuario_id == usuario.id).delete()
     db.query(PagamentoInformado).filter(PagamentoInformado.usuario_id == usuario.id).delete()
     for acerto in db.query(AcertoSaida).filter(AcertoSaida.usuario_id == usuario.id).all():
         db.delete(acerto)  # apaga junto os itens do acerto
@@ -359,5 +370,79 @@ def trocar_de_apartamento(
     ]
     if not ainda_la:
         db.get(Apartamento, antigo_id).qtd_moradores = 0
+    db.commit()
+    return _em_resposta(db, usuario, detalhe=True)
+
+
+@router.post("/{usuario_id}/moradias-anteriores", response_model=esquemas.MoradorDetalhe)
+def registrar_moradia_anterior(
+    usuario_id: int,
+    dados: esquemas.MoradiaAnteriorEntrada,
+    admin: Usuario = Depends(administradora_da_api),
+    db: Session = Depends(get_db),
+):
+    """Guarda no histórico um apartamento onde a pessoa já morou. Não muda o apartamento atual,
+    as cobranças nem o nº de moradores de nenhum apartamento: é só histórico."""
+    usuario = _buscar(db, usuario_id)
+    if usuario.administrador:
+        erro("Administrador não mora em apartamento.")
+    if db.get(Apartamento, dados.apartamento_id) is None:
+        erro("Apartamento inválido.")
+    try:
+        saida = date.fromisoformat(dados.data_saida)
+        chegada = date.fromisoformat(dados.data_chegada) if dados.data_chegada else None
+    except (TypeError, ValueError):
+        erro("Confira as datas.")
+    if chegada and saida < chegada:
+        erro("A data de saída precisa ser depois da chegada.")
+    if saida > date.today():
+        erro("A data de saída de um apartamento anterior não pode ser no futuro.")
+    quantidade, mensagem = ler_qtd_moradores(dados.qtd_moradores)
+    if mensagem:
+        erro(mensagem)
+    leituras = []
+    for texto in (dados.leitura_luz_chegada, dados.leitura_luz_saida):
+        leitura, mensagem = ler_leitura_luz(texto)
+        if mensagem:
+            erro(mensagem)
+        leituras.append(leitura)
+    db.add(MoradiaAnterior(
+        usuario_id=usuario.id, apartamento_id=dados.apartamento_id, principal=dados.principal,
+        data_chegada=chegada, data_saida=saida, leitura_luz_chegada=leituras[0], leitura_luz_saida=leituras[1],
+        pessoas_no_apartamento=quantidade,
+        moradores_junto="\n".join(nomes_da_lista(dados.moradores_junto))[:500] or None,
+    ))
+    db.commit()
+    return _em_resposta(db, usuario, detalhe=True)
+
+
+@router.delete("/{usuario_id}/moradias-anteriores/{moradia_id}", response_model=esquemas.MoradorDetalhe)
+def excluir_moradia_anterior(
+    usuario_id: int,
+    moradia_id: int,
+    admin: Usuario = Depends(administradora_da_api),
+    db: Session = Depends(get_db),
+):
+    """Tira um apartamento do histórico (registrado errado). Não muda o apartamento atual."""
+    usuario = _buscar(db, usuario_id)
+    moradia = db.get(MoradiaAnterior, moradia_id)
+    if moradia is None or moradia.usuario_id != usuario.id:
+        erro("Apartamento do histórico não encontrado.", 404)
+    db.delete(moradia)
+    db.commit()
+    return _em_resposta(db, usuario, detalhe=True)
+
+
+@router.post("/{usuario_id}/sugestoes-moradias/ignorar", response_model=esquemas.MoradorDetalhe)
+def ignorar_sugestao(
+    usuario_id: int,
+    dados: esquemas.IgnorarSugestao,
+    admin: Usuario = Depends(administradora_da_api),
+    db: Session = Depends(get_db),
+):
+    """A sugestão não é desta pessoa (nome parecido, por exemplo): não aparece mais."""
+    usuario = _buscar(db, usuario_id)
+    db.add(SugestaoIgnorada(usuario_id=usuario.id, apartamento_id=dados.apartamento_id,
+                            de=dados.de[:7], ate=dados.ate[:7]))
     db.commit()
     return _em_resposta(db, usuario, detalhe=True)

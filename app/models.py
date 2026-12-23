@@ -601,3 +601,14 @@ class MoradiaAnterior(Base):
 
     usuario: Mapped["Usuario"] = relationship()
     apartamento: Mapped["Apartamento"] = relationship()
+
+
+class SugestaoIgnorada(Base):
+    """Sugestão de apartamento anterior que a administração mandou ignorar (nome parecido...)."""
+    __tablename__ = "sugestoes_ignoradas"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    de: Mapped[str] = mapped_column(String(7), nullable=False)  # "AAAA-MM"
+    ate: Mapped[str] = mapped_column(String(7), nullable=False)

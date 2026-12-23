@@ -151,7 +151,7 @@
 </section>
 
 @if (morador(); as pessoa) {
-  @if (!pessoa.administrador && (pessoa.apartamento_id || pessoa.moradias_anteriores?.length)) {
+  @if (!pessoa.administrador && (pessoa.apartamento_id || pessoa.moradias_anteriores?.length || pessoa.sugestoes_moradias?.length)) {
     <section class="cartao cartao--estreito">
       <h2>Apartamentos no prédio</h2>
       <p class="dica">Onde esta pessoa já morou aqui, do mais recente para o mais antigo.</p>
@@ -186,9 +186,110 @@
                 → {{ antiga.leitura_luz_saida !== null ? (antiga.leitura_luz_saida | numeroBr) : '?' }} kWh
               }
             </div>
+            <button type="button" class="botao-icone botao-icone--perigo historico-apartamentos__excluir" title="Tirar do histórico"
+                    [attr.aria-label]="'Tirar o apartamento ' + antiga.apartamento_numero + ' do histórico'" (click)="excluirAnterior(antiga)">
+              <app-icone nome="excluir" />
+            </button>
           </li>
         }
       </ul>
+
+      @if (pessoa.sugestoes_moradias?.length) {
+        <h3 class="subtitulo-secao">Encontrado nas cobranças</h3>
+        <p class="dica">
+          O nome desta pessoa aparece nas cobranças destes apartamentos, fora do histórico dela. Confira e registre,
+          ou ignore se não for ela (um nome parecido, por exemplo). Registrar não muda o apartamento atual nem as cobranças.
+        </p>
+        <ul class="historico-apartamentos">
+          @for (sugestao of pessoa.sugestoes_moradias; track sugestao.apartamento_id + sugestao.de) {
+            <li class="historico-apartamentos__sugestao">
+              <div>
+                <strong>Apartamento {{ sugestao.apartamento_numero }}</strong>
+                <span class="dica">{{ sugestao.de | mesBr }} a {{ sugestao.ate | mesBr }}</span>
+                <div class="dica">
+                  {{ sugestao.meses }} {{ sugestao.meses === 1 ? 'mês' : 'meses' }} com o nome dela
+                  @if (sugestao.pessoas !== null) {
+                    · {{ sugestao.pessoas | numeroBr }} {{ sugestao.pessoas === 1 ? 'pessoa' : 'pessoas' }} na divisão da água
+                  }
+                </div>
+              </div>
+              <span class="historico-apartamentos__botoes">
+                <button type="button" class="botao botao--pequeno" (click)="abrirRegistro(sugestao)">Registrar</button>
+                <button type="button" class="botao botao--pequeno botao--contorno" (click)="ignorar(sugestao)">Ignorar</button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (registrando()) {
+        <h3 class="subtitulo-secao">Registrar apartamento anterior</h3>
+        @if (erroRegistro()) {
+          <div class="aviso aviso--erro">{{ erroRegistro() }}</div>
+        }
+        <form [formGroup]="formAnterior" (ngSubmit)="registrar()">
+          <div class="campo">
+            <label for="ant_apartamento">Apartamento</label>
+            <select id="ant_apartamento" formControlName="apartamento_id">
+              <option [ngValue]="null" disabled>Escolha</option>
+              @for (apartamento of apartamentosEmOrdem(); track apartamento.id) {
+                <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+              }
+            </select>
+          </div>
+          <div class="linha-campos">
+            <div class="campo">
+              <label for="ant_chegada">Chegada</label>
+              <input type="date" id="ant_chegada" formControlName="data_chegada">
+            </div>
+            <div class="campo">
+              <label for="ant_saida">Saída</label>
+              <input type="date" id="ant_saida" formControlName="data_saida">
+            </div>
+          </div>
+          <div class="campo">
+            <label class="caixa-selecao">
+              <input type="checkbox" formControlName="principal">
+              Era a responsável pelo apartamento
+            </label>
+          </div>
+          <div class="campo">
+            <label for="ant_qtd">Pessoas no apartamento (na época)</label>
+            <input type="text" inputmode="decimal" id="ant_qtd" class="campo-curto" formControlName="qtd_moradores" placeholder="Ex.: 2 ou 1,5">
+          </div>
+          <div class="campo">
+            <span class="rotulo-campo">Quem morava junto</span>
+            <div class="dica">Opcional, um nome por linha.</div>
+            <div class="lista-nomes">
+              @for (nome of nomesAnterior(); track $index; let i = $index) {
+                <div class="lista-nomes__linha">
+                  <input type="text" [value]="nome" maxlength="100" placeholder="Nome e sobrenome"
+                         [attr.aria-label]="'Pessoa ' + (i + 1)" (input)="mudarNomeAnterior(i, $event)">
+                  <button type="button" class="botao-icone botao-icone--perigo" title="Tirar esta pessoa"
+                          [attr.aria-label]="'Tirar a pessoa ' + (i + 1)" (click)="tirarNomeAnterior(i)">✕</button>
+                </div>
+              }
+            </div>
+            <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarNomeAnterior()">+ Adicionar pessoa</button>
+          </div>
+          <div class="linha-campos">
+            <div class="campo">
+              <label for="ant_leitura_chegada">Relógio de luz na chegada</label>
+              <input type="text" inputmode="decimal" id="ant_leitura_chegada" formControlName="leitura_luz_chegada" placeholder="Opcional">
+            </div>
+            <div class="campo">
+              <label for="ant_leitura_saida">Relógio de luz na saída</label>
+              <input type="text" inputmode="decimal" id="ant_leitura_saida" formControlName="leitura_luz_saida" placeholder="Opcional">
+            </div>
+          </div>
+          <div class="botoes">
+            <button type="submit" class="botao" [disabled]="salvandoRegistro()">Registrar</button>
+            <button type="button" class="botao botao--contorno" (click)="registrando.set(false)">Cancelar</button>
+          </div>
+        </form>
+      } @else if (!trocando()) {
+        <p><button type="button" class="link-botao" (click)="abrirRegistro(null)">Registrar outro apartamento anterior</button></p>
+      }
 
       @if (podeTrocar()) {
         @if (!trocando()) {
