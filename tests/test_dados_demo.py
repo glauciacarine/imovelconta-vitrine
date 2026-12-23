@@ -43,3 +43,8 @@ def test_cria_a_demonstracao(tmp_path, monkeypatch):
     assert len(pendentes) == 2 and any(p["tem_comprovante"] for p in pendentes)
     assert db.query(PagamentoInformado).filter_by(situacao="pendente").count() == 2
     assert len(list((tmp_path / "comprovantes").glob("*.pdf"))) == 1
+    helena = db.query(Usuario).filter(Usuario.login == "helena").one()
+    assert helena.pessoas_no_apartamento == 2 and helena.moradores_junto == "Rui Castro"
+    from app.models import MoradiaAnterior
+    anterior = db.query(MoradiaAnterior).one()
+    assert anterior.apartamento.numero == "103" and anterior.usuario.login == "carla"

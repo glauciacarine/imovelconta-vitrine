@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro
 from app.database import get_db
-from app.models import AcertoSaida, Apartamento, PedidoSenha, Usuario, UsuarioApartamento
+from app.models import (AcertoSaida, Apartamento, MoradiaAnterior, PagamentoInformado, PedidoSenha, Usuario,
+                        UsuarioApartamento)
 from app.regras import (
     apartamento_da_pessoa,
     chave_texto,
@@ -36,6 +37,19 @@ def _em_resposta(db: Session, usuario: Usuario, detalhe: bool = False) -> dict:
             apartamento.qtd_moradores if apartamento else None)
         for campo in ("leitura_luz_chegada", "leitura_luz_saida"):
             dados[campo] = getattr(usuario, campo)
+        anteriores = (
+            db.query(MoradiaAnterior)
+            .filter(MoradiaAnterior.usuario_id == usuario.id)
+            .order_by(MoradiaAnterior.data_saida.desc())
+            .all()
+        )
+        dados["moradias_anteriores"] = [
+            {campo: getattr(m, campo) for campo in (
+                "id", "apartamento_id", "principal", "data_chegada", "data_saida", "leitura_luz_chegada",
+                "leitura_luz_saida", "pessoas_no_apartamento", "moradores_junto")}
+            | {"apartamento_numero": m.apartamento.numero}
+            for m in anteriores
+        ]
     return dados
 
 
@@ -267,8 +281,83 @@ def excluir(
 
     db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id).delete()
     db.query(PedidoSenha).filter(PedidoSenha.usuario_id == usuario.id).delete()
+    db.query(MoradiaAnterior).filter(MoradiaAnterior.usuario_id == usuario.id).delete()
+    db.query(PagamentoInformado).filter(PagamentoInformado.usuario_id == usuario.id).delete()
     for acerto in db.query(AcertoSaida).filter(AcertoSaida.usuario_id == usuario.id).all():
         db.delete(acerto)  # apaga junto os itens do acerto
     db.delete(usuario)
     db.commit()
     return esquemas.Ok()
+
+
+@router.post("/{usuario_id}/trocar-apartamento", response_model=esquemas.MoradorDetalhe)
+def trocar_de_apartamento(
+    usuario_id: int,
+    dados: esquemas.TrocaDeApartamento,
+    admin: Usuario = Depends(administradora_da_api),
+    db: Session = Depends(get_db),
+):
+    """A pessoa muda de apartamento e continua no prédio.
+
+    O período no apartamento antigo vira histórico (MoradiaAnterior). No novo, a chegada é a data
+    da troca. Ela deixa de contar no antigo (as cobranças novas de lá não levam mais o nome dela);
+    se ninguém mais mora lá, o nº de moradores do antigo vai a 0.
+    """
+    usuario = _buscar(db, usuario_id)
+    if usuario.administrador:
+        erro("Administrador não mora em apartamento.")
+    antigo_id = apartamento_da_pessoa(db, usuario.id)
+    if antigo_id is None:
+        erro("Esta pessoa ainda não tem apartamento. Escolha o apartamento no cadastro.")
+    if usuario.data_saida is not None:
+        erro("Esta pessoa tem data de saída. Para trocar de apartamento, apague a data de saída antes.")
+    novo = db.get(Apartamento, dados.apartamento_id)
+    if novo is None:
+        erro("Apartamento inválido.")
+    if novo.id == antigo_id:
+        erro("Escolha um apartamento diferente do atual.")
+    try:
+        data_troca = date.fromisoformat(dados.data_troca)
+    except (TypeError, ValueError):
+        erro("Informe a data da troca.")
+    if usuario.data_chegada and data_troca <= usuario.data_chegada:
+        erro("A data da troca precisa ser depois da chegada no apartamento atual.")
+    leitura_saida, mensagem = ler_leitura_luz(dados.leitura_luz_saida)
+    if mensagem:
+        erro(mensagem)
+    leitura_chegada, mensagem = ler_leitura_luz(dados.leitura_luz_chegada)
+    if mensagem:
+        erro(mensagem)
+    quantidade, mensagem = ler_qtd_moradores(dados.qtd_moradores)
+    if mensagem:
+        erro(mensagem)
+
+    # O apartamento antigo vira histórico
+    db.add(MoradiaAnterior(
+        usuario_id=usuario.id, apartamento_id=antigo_id, principal=usuario.principal,
+        data_chegada=usuario.data_chegada, data_saida=data_troca - timedelta(days=1),
+        leitura_luz_chegada=usuario.leitura_luz_chegada, leitura_luz_saida=leitura_saida,
+        pessoas_no_apartamento=usuario.pessoas_no_apartamento if usuario.principal else None,
+        moradores_junto=usuario.moradores_junto if usuario.principal else None,
+    ))
+
+    # O apartamento novo: chegada na data da troca
+    usuario.data_chegada = data_troca
+    usuario.leitura_luz_chegada = leitura_chegada
+    usuario.leitura_luz_saida = None
+    usuario.pessoas_no_apartamento = quantidade if dados.principal else None
+    usuario.moradores_junto = ("\n".join(nomes_da_lista(dados.moradores_junto))[:500] or None) if dados.principal else None
+    gravar_apartamento_da_pessoa(db, usuario, novo.id, dados.principal, quantidade if dados.principal else None)
+    db.flush()
+
+    # Ninguém mais mora no antigo: o nº de moradores dele vai a 0 (a água não conta mais ninguém lá)
+    hoje = date.today()
+    ainda_la = [
+        u for u in db.query(Usuario).join(UsuarioApartamento, UsuarioApartamento.usuario_id == Usuario.id)
+        .filter(UsuarioApartamento.apartamento_id == antigo_id, Usuario.administrador.is_(False)).all()
+        if u.data_saida is None or u.data_saida > hoje
+    ]
+    if not ainda_la:
+        db.get(Apartamento, antigo_id).qtd_moradores = 0
+    db.commit()
+    return _em_resposta(db, usuario, detalhe=True)

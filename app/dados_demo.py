@@ -33,6 +33,7 @@ from app.models import (
     Comodo,
     Conta,
     ItemEmprestado,
+    MoradiaAnterior,
     PagamentoInformado,
     PedidoSenha,
     Predio,
@@ -202,10 +203,16 @@ def criar(db) -> None:
     helena = Usuario(nome="Helena Castro", login="helena", email="helena@exemplo.com", senha_hash=hash_senha,
                      ativo=True, administrador=False, principal=True, trocar_senha=False,
                      data_chegada=_dia(_mes(atual, -20), 1), leitura_luz_chegada=8100.0,
-                     data_saida=_ultimo_dia(_mes(atual, -3)), leitura_luz_saida=9890.0)
+                     data_saida=_ultimo_dia(_mes(atual, -3)), leitura_luz_saida=9890.0,
+                     pessoas_no_apartamento=2, moradores_junto="Rui Castro")  # histórico da moradia
     db.add(helena)
     db.flush()
     db.add(UsuarioApartamento(usuario_id=helena.id, apartamento_id=aptos["102"].id))
+    # Troca de apartamento: Carla morou no 103 antes de ir para o 104 (fica no histórico dela)
+    carla = pessoas["carla"]
+    db.add(MoradiaAnterior(usuario_id=carla.id, apartamento_id=aptos["103"].id, principal=True,
+                           data_chegada=_dia(_mes(atual, -30), 1), data_saida=carla.data_chegada - timedelta(days=1),
+                           leitura_luz_chegada=3100.0, leitura_luz_saida=4870.0, pessoas_no_apartamento=1))
     db.add(PedidoSenha(usuario_id=pessoas["gustavo"].id))
     db.flush()
 

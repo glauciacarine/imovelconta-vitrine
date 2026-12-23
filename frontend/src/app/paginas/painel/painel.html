@@ -262,7 +262,7 @@
           <thead>
             <tr>
               <th>Conta</th>
-              @if (variosApartamentos()) {
+              @if (aptoNoHistorico()) {
                 <th>Apto</th>
               }
               <th>Valor</th>
@@ -289,7 +289,7 @@
                     }
                   </div>
                 </td>
-                @if (variosApartamentos()) {
+                @if (aptoNoHistorico()) {
                   <td data-rotulo="Apto">{{ linha.apartamento }}</td>
                 }
                 <td data-rotulo="Valor" class="valor-contas">

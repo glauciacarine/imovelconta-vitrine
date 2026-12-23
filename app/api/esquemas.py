@@ -175,8 +175,33 @@ class Morador(Esquema):
     moradores_junto: str | None = None
 
 
+class MoradiaAnteriorSaida(BaseModel):
+    id: int
+    apartamento_id: int
+    apartamento_numero: str
+    principal: bool
+    data_chegada: date | None
+    data_saida: date
+    leitura_luz_chegada: float | None
+    leitura_luz_saida: float | None
+    pessoas_no_apartamento: float | None
+    moradores_junto: str | None
+
+
+class TrocaDeApartamento(BaseModel):
+    """Troca de apartamento sem sair do prédio. Leituras e quantidade aceitam "12.345" e "1,5"."""
+    apartamento_id: int
+    data_troca: str  # "AAAA-MM-DD": o primeiro dia no apartamento novo
+    leitura_luz_saida: str | None = None  # relógio do apartamento antigo
+    leitura_luz_chegada: str | None = None  # relógio do apartamento novo
+    principal: bool = True  # responsável pelo apartamento novo
+    qtd_moradores: str | None = None
+    moradores_junto: str | None = None  # um nome por linha
+
+
 class MoradorDetalhe(Morador):
     qtd_moradores: float | None = None  # da pessoa; sem ele, o do apartamento
+    moradias_anteriores: list[MoradiaAnteriorSaida] = []  # apartamentos onde já morou no prédio
     # Mudança (só a administração vê)
     leitura_luz_chegada: float | None = None
     leitura_luz_saida: float | None = None

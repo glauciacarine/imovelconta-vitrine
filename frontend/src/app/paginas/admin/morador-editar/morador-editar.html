@@ -53,6 +53,12 @@
           <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
         }
       </select>
+      @if (podeTrocar()) {
+        <div class="dica">
+          Mudar aqui só corrige o cadastro. Se a pessoa se mudou para outro apartamento do prédio, use
+          <strong>Trocar de apartamento</strong>, mais abaixo: o apartamento antigo fica guardado no histórico dela.
+        </div>
+      }
     </div>
 
     <div class="campo">
@@ -143,3 +149,119 @@
     </div>
   </form>
 </section>
+
+@if (morador(); as pessoa) {
+  @if (!pessoa.administrador && (pessoa.apartamento_id || pessoa.moradias_anteriores?.length)) {
+    <section class="cartao cartao--estreito">
+      <h2>Apartamentos no prédio</h2>
+      <p class="dica">Onde esta pessoa já morou aqui, do mais recente para o mais antigo.</p>
+
+      <ul class="historico-apartamentos">
+        @if (pessoa.apartamento_numero) {
+          <li>
+            <strong>Apartamento {{ pessoa.apartamento_numero }}</strong>
+            @if (pessoa.data_saida) {
+              <span class="dica">{{ pessoa.data_chegada ? (pessoa.data_chegada | dataBr) : '?' }} a {{ pessoa.data_saida | dataBr }}</span>
+            } @else {
+              <span class="etiqueta etiqueta--sucesso">Atual</span>
+              @if (pessoa.data_chegada) {
+                <span class="dica">desde {{ pessoa.data_chegada | dataBr }}</span>
+              }
+            }
+          </li>
+        }
+        @for (antiga of pessoa.moradias_anteriores ?? []; track antiga.id) {
+          <li>
+            <strong>Apartamento {{ antiga.apartamento_numero }}</strong>
+            <span class="dica">{{ antiga.data_chegada ? (antiga.data_chegada | dataBr) : '?' }} a {{ antiga.data_saida | dataBr }}</span>
+            <div class="dica">
+              @if (antiga.pessoas_no_apartamento !== null) {
+                {{ antiga.pessoas_no_apartamento | numeroBr }} {{ antiga.pessoas_no_apartamento === 1 ? 'pessoa' : 'pessoas' }}
+              }
+              @if (antiga.moradores_junto) {
+                · com {{ antiga.moradores_junto | nomes }}
+              }
+              @if (antiga.leitura_luz_chegada !== null || antiga.leitura_luz_saida !== null) {
+                · relógio de luz {{ antiga.leitura_luz_chegada !== null ? (antiga.leitura_luz_chegada | numeroBr) : '?' }}
+                → {{ antiga.leitura_luz_saida !== null ? (antiga.leitura_luz_saida | numeroBr) : '?' }} kWh
+              }
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (podeTrocar()) {
+        @if (!trocando()) {
+          <button type="button" class="botao botao--contorno" (click)="abrirTroca()">Trocar de apartamento</button>
+        } @else {
+          <h3 class="subtitulo-secao">Trocar de apartamento</h3>
+          @if (erroTroca()) {
+            <div class="aviso aviso--erro">{{ erroTroca() }}</div>
+          }
+          <form [formGroup]="formTroca" (ngSubmit)="trocar()">
+            <div class="linha-campos">
+              <div class="campo">
+                <label for="troca_apartamento">Apartamento novo</label>
+                <select id="troca_apartamento" formControlName="apartamento_id">
+                  <option [ngValue]="null" disabled>Escolha</option>
+                  @for (apartamento of apartamentosParaTroca(); track apartamento.id) {
+                    <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+                  }
+                </select>
+              </div>
+              <div class="campo">
+                <label for="troca_data">Data da mudança</label>
+                <input type="date" id="troca_data" formControlName="data_troca">
+              </div>
+            </div>
+            <div class="dica dica--abaixo-da-linha">
+              O primeiro dia no apartamento novo. O antigo fica no histórico até o dia anterior.
+            </div>
+            <div class="linha-campos">
+              <div class="campo">
+                <label for="troca_leitura_saida">Relógio de luz na saída do {{ pessoa.apartamento_numero }}</label>
+                <input type="text" inputmode="decimal" id="troca_leitura_saida" formControlName="leitura_luz_saida" placeholder="Ex.: 12890">
+              </div>
+              <div class="campo">
+                <label for="troca_leitura_chegada">Relógio de luz na chegada do novo</label>
+                <input type="text" inputmode="decimal" id="troca_leitura_chegada" formControlName="leitura_luz_chegada" placeholder="Ex.: 8000">
+              </div>
+            </div>
+            <div class="campo">
+              <label class="caixa-selecao">
+                <input type="checkbox" formControlName="principal">
+                Responsável pelo apartamento novo
+              </label>
+            </div>
+            @if (formTroca.controls.principal.value) {
+              <div class="campo">
+                <label for="troca_qtd">Pessoas no apartamento novo</label>
+                <input type="text" inputmode="decimal" id="troca_qtd" class="campo-curto" formControlName="qtd_moradores" placeholder="Ex.: 2 ou 1,5">
+                <div class="dica">Contando todas, inclusive esta pessoa. Também atualiza o apartamento novo.</div>
+              </div>
+              <div class="campo">
+                <span class="rotulo-campo">Quem mora junto no novo</span>
+                <div class="dica">Opcional, um nome por linha.</div>
+                <div class="lista-nomes">
+                  @for (nome of nomesTroca(); track $index; let i = $index) {
+                    <div class="lista-nomes__linha">
+                      <input type="text" [value]="nome" maxlength="100" placeholder="Nome e sobrenome"
+                             [attr.aria-label]="'Pessoa ' + (i + 1)" (input)="mudarNomeTroca(i, $event)">
+                      <button type="button" class="botao-icone botao-icone--perigo" title="Tirar esta pessoa"
+                              [attr.aria-label]="'Tirar a pessoa ' + (i + 1)" (click)="tirarNomeTroca(i)">✕</button>
+                    </div>
+                  }
+                </div>
+                <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarNomeTroca()">+ Adicionar pessoa</button>
+              </div>
+            }
+            <div class="botoes">
+              <button type="submit" class="botao" [disabled]="salvandoTroca()">Trocar de apartamento</button>
+              <button type="button" class="botao botao--contorno" (click)="trocando.set(false)">Cancelar</button>
+            </div>
+          </form>
+        }
+      }
+    </section>
+  }
+}

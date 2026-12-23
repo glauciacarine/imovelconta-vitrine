@@ -58,7 +58,7 @@ export interface Apartamento {
   numero: string;
   descricao: string | null;
   qtd_moradores: number | null;
-  outros_moradores?: string | null; // quem mora junto e não tem acesso ao site
+  moradores_junto?: string | null; // quem mora junto hoje (do cadastro da moradora atual)
   instalacao_rge: string | null;
   instalacao_rge_anterior?: string | null; // UC de antes da troca
   ativo: boolean;
@@ -137,10 +137,37 @@ export interface Morador {
   // Mudança: com data de saída (já passada) = Morador(a) antigo(a)
   data_chegada?: string | null; // "AAAA-MM-DD"
   data_saida?: string | null;
+  // Moradia, guardada na pessoa (fica no histórico de quem saiu)
+  pessoas_no_apartamento?: number | null;
+  moradores_junto?: string | null;
+}
+
+export interface MoradiaAnterior {
+  id: number;
+  apartamento_id: number;
+  apartamento_numero: string;
+  principal: boolean;
+  data_chegada: string | null;
+  data_saida: string;
+  leitura_luz_chegada: number | null;
+  leitura_luz_saida: number | null;
+  pessoas_no_apartamento: number | null;
+  moradores_junto: string | null; // um por linha
+}
+
+export interface TrocaDeApartamento {
+  apartamento_id: number;
+  data_troca: string; // "AAAA-MM-DD": o primeiro dia no apartamento novo
+  leitura_luz_saida: string;
+  leitura_luz_chegada: string;
+  principal: boolean;
+  qtd_moradores: string;
+  moradores_junto: string; // um por linha
 }
 
 export interface MoradorDetalhe extends Morador {
   qtd_moradores: number | null;
+  moradias_anteriores?: MoradiaAnterior[]; // apartamentos onde já morou no prédio
   // Mudança (só a administração vê)
   leitura_luz_chegada?: number | null; // kWh
   leitura_luz_saida?: number | null;
@@ -154,6 +181,7 @@ export interface MoradorEntrada {
   apartamento_id: number | null;
   principal: boolean;
   qtd_moradores: string;
+  moradores_junto?: string; // não enviado = mantém; vazio = apaga
   ativo: boolean;
   // Mudança. Não enviado = mantém; vazio = apaga.
   data_chegada?: string;

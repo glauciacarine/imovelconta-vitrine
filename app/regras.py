@@ -204,13 +204,18 @@ def conferir_dados_pessoa(
     email: str | None,
     login: str | None,
     ignorar_id: int | None = None,
+    precisa_entrar: bool = True,
 ) -> str | None:
-    """Confere os dados comuns ao cadastro e à edição. Devolve a mensagem de erro ou None."""
+    """Confere os dados comuns ao cadastro e à edição. Devolve a mensagem de erro ou None.
+
+    precisa_entrar=False: quem já saiu do apartamento (o cadastro é só histórico) pode ficar
+    sem e-mail e sem usuário, como os(as) moradores(as) antigos(as) importados do histórico.
+    """
     if not nome:
         return "Informe o nome."
 
     # Sem e-mail e sem usuário, a pessoa não teria como entrar
-    if email is None and login is None:
+    if precisa_entrar and email is None and login is None:
         return "Informe o e-mail ou o usuário, para a pessoa conseguir entrar."
 
     if login is not None and not login_valido(login):

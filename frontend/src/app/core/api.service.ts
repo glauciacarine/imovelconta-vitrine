@@ -33,6 +33,7 @@ import {
   ChavePixEntrada,
   PagamentoInformado,
   Predio,
+  TrocaDeApartamento,
   PredioEntrada,
   SenhaProvisoria,
   TipoItem,
@@ -164,6 +165,11 @@ export class ApiService {
 
   criarMorador(dados: MoradorEntrada): Observable<Morador> {
     return this.http.post<Morador>(this.moradores, dados);
+  }
+
+  /** Troca de apartamento sem sair do prédio: o antigo fica no histórico da pessoa. */
+  trocarApartamento(id: number, dados: TrocaDeApartamento): Observable<MoradorDetalhe> {
+    return this.http.post<MoradorDetalhe>(`/api/admin/moradores/${id}/trocar-apartamento`, dados);
   }
 
   atualizarMorador(id: number, dados: MoradorEntrada): Observable<Morador> {

@@ -578,3 +578,26 @@ class ChavePix(Base):
     tipo: Mapped[str] = mapped_column(String(10), nullable=False)
     chave: Mapped[str] = mapped_column(String(100), nullable=False)
     nome: Mapped[str] = mapped_column(String(100), nullable=False)  # quem recebe
+
+
+class MoradiaAnterior(Base):
+    """Um apartamento onde a pessoa já morou no prédio, antes de trocar para o atual.
+
+    Criada pela "Troca de apartamento": guarda o período, as leituras do relógio de luz e quem
+    morava junto, para o histórico. O apartamento atual continua no cadastro da pessoa.
+    """
+    __tablename__ = "moradias_anteriores"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    principal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    data_chegada: Mapped[date | None] = mapped_column(Date, nullable=True)
+    data_saida: Mapped[date] = mapped_column(Date, nullable=False)
+    leitura_luz_chegada: Mapped[float | None] = mapped_column(Float, nullable=True)
+    leitura_luz_saida: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pessoas_no_apartamento: Mapped[float | None] = mapped_column(Float, nullable=True)
+    moradores_junto: Mapped[str | None] = mapped_column(String(500), nullable=True)  # um por linha
+
+    usuario: Mapped["Usuario"] = relationship()
+    apartamento: Mapped["Apartamento"] = relationship()

@@ -9,7 +9,8 @@ from app.api.acerto import montar_acerto
 from app.api.pix import chaves_do_painel
 from app.api.esquemas import ApartamentoDoMorador, Painel
 from app.database import get_db
-from app.models import Apartamento, Aviso, Cobranca, Conta, PagamentoInformado, Predio, Usuario, UsuarioApartamento
+from app.models import (Apartamento, Aviso, Cobranca, Conta, MoradiaAnterior, PagamentoInformado, Predio, Usuario,
+                        UsuarioApartamento)
 from app.regras import aluguel_vigente, chave_numero, mesmo_morador
 
 router = APIRouter(tags=["Painel do(a) morador(a)"])
@@ -68,16 +69,33 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     # Só as cobranças com o nome dela: os meses em que o apartamento estava vazio (sem nome)
     # ou era de outra pessoa não aparecem. E nunca um mês antes da chegada dela.
     chegada = usuario.data_chegada.strftime("%Y-%m") if usuario.data_chegada else None
+    # Apartamentos onde a pessoa já morou no prédio (troca de apartamento): o histórico de contas
+    # de lá continua aparecendo, só no período em que ela morava lá
+    anteriores = [] if usuario.administrador else (
+        db.query(MoradiaAnterior).filter(MoradiaAnterior.usuario_id == usuario.id).all()
+    )
+    periodos: dict[int, list[tuple[str | None, str | None]]] = {i: [(chegada, None)] for i in ids}
+    for m in anteriores:
+        periodos.setdefault(m.apartamento_id, []).append(
+            (m.data_chegada.strftime("%Y-%m") if m.data_chegada else None, m.data_saida.strftime("%Y-%m")))
+
+    def no_periodo(apartamento_id: int, referencia: str, so_anteriores: bool = False) -> bool:
+        lista = periodos.get(apartamento_id, [])
+        if so_anteriores:
+            lista = lista[1:] if apartamento_id in ids else lista
+        return any((inicio is None or referencia >= inicio) and (fim is None or referencia <= fim)
+                   for inicio, fim in lista)
+
     cobrancas = [
         c
         for c in (
             db.query(Cobranca)
             .join(Conta, Conta.id == Cobranca.conta_id)
-            .filter(Cobranca.apartamento_id.in_(ids), Conta.tipo != "energia")
+            .filter(Cobranca.apartamento_id.in_(list(periodos)), Conta.tipo != "energia")
             .order_by(Conta.referencia.desc(), Conta.tipo, Cobranca.id)
             .all()
         )
-        if mesmo_morador(usuario.nome, c.morador_nome) and not (chegada and c.conta.referencia < chegada)
+        if mesmo_morador(usuario.nome, c.morador_nome) and no_periodo(c.apartamento_id, c.conta.referencia)
     ]
     contas = [
         {
@@ -103,14 +121,18 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     # Luz: só os PDFs do(s) apartamento(s) da pessoa, para ver e baixar. Só a partir de
     # quando ela mora lá (o mês da data de chegada ou a primeira cobrança com o nome dela,
     # o que vier antes): as contas de luz de quem morava antes não aparecem.
-    inicio = inicio_da_moradia(usuario, cobrancas)
+    inicio = inicio_da_moradia(usuario, [c for c in cobrancas if c.apartamento_id in ids])
     luz = (
         db.query(Conta)
-        .filter(Conta.tipo == "energia", Conta.apartamento_id.in_(ids))
+        .filter(Conta.tipo == "energia", Conta.apartamento_id.in_(list(periodos)))
         .order_by(Conta.referencia.desc(), Conta.id.desc())
         .all()
     )
-    luz = [c for c in luz if inicio is not None and c.referencia >= inicio]
+    luz = [
+        c for c in luz
+        if (c.apartamento_id in ids and inicio is not None and c.referencia >= inicio)
+        or no_periodo(c.apartamento_id, c.referencia, so_anteriores=True)
+    ]
     contas_de_luz = [
         {
             "conta_id": c.id,

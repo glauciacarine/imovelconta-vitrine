@@ -87,6 +87,10 @@ export class PainelMorador implements OnInit {
 
   /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
+  /** No histórico, o apartamento aparece também para quem trocou de apartamento no prédio. */
+  protected readonly aptoNoHistorico = computed(
+    () => this.variosApartamentos() || new Set((this.dados()?.contas ?? []).map((c) => c.apartamento_numero)).size > 1,
+  );
 
   /** Cobranças do mês (aluguel + água + condomínio + IPTU), das mais recentes para as mais antigas. */
   protected readonly cobrancasDoMes = computed<CobrancaDoMes[]>(() => {

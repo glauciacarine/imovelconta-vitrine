@@ -1220,3 +1220,8 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 .lista-nomes { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .lista-nomes__linha { display: flex; gap: 8px; align-items: center; }
 .lista-nomes__linha input { flex: 1; min-width: 0; }
+
+/* Cadastro da moradora: apartamentos onde já morou no prédio */
+.historico-apartamentos { list-style: none; padding: 0; margin: 12px 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.historico-apartamentos li { padding: 10px 12px; border: 1px solid var(--cor-borda); border-radius: var(--raio); }
+.historico-apartamentos li > strong { margin-right: 8px; }

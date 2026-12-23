@@ -27,10 +27,26 @@ def get_db():
 
 def atualizar_banco():
     """Acrescenta colunas novas em bancos criados antes delas existirem."""
-    # Apartamento: outros moradores (sem acesso ao site), só os nomes
-    if "outros_moradores" not in {c["name"] for c in inspect(engine).get_columns("apartamentos")}:
+    # Moradia guardada na pessoa: nº de pessoas e quem morava junto (o apartamento muda de gente;
+    # o histórico de quem saiu, não). Na primeira vez, quem mora hoje recebe o número do apartamento
+    # e os nomes do antigo campo "Outros moradores" do apartamento.
+    if "pessoas_no_apartamento" not in {c["name"] for c in inspect(engine).get_columns("usuarios")}:
+        colunas_apto = {c["name"] for c in inspect(engine).get_columns("apartamentos")}
         with engine.begin() as conexao:
-            conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN outros_moradores VARCHAR(300)"))
+            conexao.execute(text("ALTER TABLE usuarios ADD COLUMN pessoas_no_apartamento FLOAT"))
+            conexao.execute(text("ALTER TABLE usuarios ADD COLUMN moradores_junto VARCHAR(300)"))
+            atual = ("administrador = 0 AND (data_saida IS NULL OR data_saida > date('now', 'localtime'))")
+            conexao.execute(text(
+                "UPDATE usuarios SET pessoas_no_apartamento = (SELECT a.qtd_moradores FROM apartamentos a "
+                "JOIN usuarios_apartamentos ua ON ua.apartamento_id = a.id WHERE ua.usuario_id = usuarios.id) "
+                f"WHERE {atual}"
+            ))
+            if "outros_moradores" in colunas_apto:
+                conexao.execute(text(
+                    "UPDATE usuarios SET moradores_junto = (SELECT a.outros_moradores FROM apartamentos a "
+                    "JOIN usuarios_apartamentos ua ON ua.apartamento_id = a.id WHERE ua.usuario_id = usuarios.id) "
+                    f"WHERE principal = 1 AND {atual}"
+                ))
     # Chaves Pix que chegaram a ser cadastradas no Prédio passam para a lista de chaves
     # (sem tipo e sem nome: a administração completa em Cobranças → Pix)
     colunas = {coluna["name"] for coluna in inspect(engine).get_columns("predio")}
