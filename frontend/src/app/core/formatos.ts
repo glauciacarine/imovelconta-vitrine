@@ -56,3 +56,17 @@ export class MesBrPipe implements PipeTransform {
     return `${MESES[Number(mes) - 1] ?? mes}/${ano}`;
   }
 }
+
+/** "Bia Lima\nCarlos Lima" (ou com vírgulas) → ["Bia Lima", "Carlos Lima"]. */
+export function nomesDaLista(texto: string | null | undefined): string[] {
+  return (texto ?? '').split(/[\n,;]/).map((n) => n.trim()).filter(Boolean);
+}
+
+/** Nomes guardados um por linha → "Bia Lima e Carlos Lima" (ou "Ana, Bia e Carlos"). */
+@Pipe({ name: 'nomes' })
+export class NomesPipe implements PipeTransform {
+  transform(texto: string | null | undefined): string {
+    const nomes = nomesDaLista(texto);
+    return nomes.length < 2 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
+  }
+}

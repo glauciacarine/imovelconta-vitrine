@@ -1,10 +1,12 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro
 from app.database import get_db
-from app.models import TIPOS_ITEM, AluguelHistorico, Apartamento, Comodo, ItemEmprestado
+from app.models import AluguelHistorico, Apartamento, Comodo, ItemEmprestado, TIPOS_ITEM, Usuario, UsuarioApartamento
 from app.regras import (
     chave_numero,
     conferir_apartamento,
@@ -89,6 +91,20 @@ def listar(db: Session = Depends(get_db)):
     apartamentos = db.query(Apartamento).all()
     if any([sincronizar_aluguel_atual(a) for a in apartamentos]):
         db.commit()  # um valor futuro passou a valer
+    # "Mora junto": o que está no cadastro de quem mora hoje no apartamento
+    hoje = date.today()
+    atuais = (
+        db.query(Usuario, UsuarioApartamento.apartamento_id)
+        .join(UsuarioApartamento, UsuarioApartamento.usuario_id == Usuario.id)
+        .filter(Usuario.administrador.is_(False), Usuario.principal.is_(True), Usuario.moradores_junto.is_not(None))
+        .all()
+    )
+    junto: dict[int, list[str]] = {}
+    for pessoa, apartamento_id in atuais:
+        if pessoa.data_saida is None or pessoa.data_saida > hoje:
+            junto.setdefault(apartamento_id, []).append(pessoa.moradores_junto)
+    for apartamento in apartamentos:
+        apartamento.moradores_junto = "\n".join(junto.get(apartamento.id, [])) or None
     return sorted(apartamentos, key=lambda a: chave_numero(a.numero))
 
 
@@ -182,7 +198,6 @@ def criar(dados: esquemas.ApartamentoEntrada, db: Session = Depends(get_db)):
         instalacao_rge_anterior=anterior,
         qtd_moradores=quantidade,
         ativo=dados.ativo,
-        outros_moradores=(dados.outros_moradores or "").strip()[:300] or None,
     )
     _gravar_valores_mensais(apartamento, dados)
     # Aluguel do apartamento novo: vira a primeira linha do histórico
@@ -232,8 +247,6 @@ def atualizar(apartamento_id: int, dados: esquemas.ApartamentoEntrada, db: Sessi
     apartamento.instalacao_rge_anterior = anterior
     apartamento.qtd_moradores = quantidade
     apartamento.ativo = dados.ativo
-    if dados.outros_moradores is not None:
-        apartamento.outros_moradores = dados.outros_moradores.strip()[:300] or None
     _gravar_valores_mensais(apartamento, dados)
     db.commit()
     return apartamento

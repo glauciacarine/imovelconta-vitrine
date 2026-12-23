@@ -94,6 +94,16 @@
                 @if (antigos()) {
                   <td>
                     {{ morador.data_chegada ? (morador.data_chegada | dataBr) : '?' }} a {{ morador.data_saida | dataBr }}
+                    @if (morador.principal && morador.pessoas_no_apartamento !== null && morador.pessoas_no_apartamento !== undefined) {
+                      <div class="dica">
+                        {{ morador.pessoas_no_apartamento | numeroBr }} {{ morador.pessoas_no_apartamento === 1 ? 'pessoa' : 'pessoas' }}
+                        @if (morador.moradores_junto) {
+                          · com {{ morador.moradores_junto | nomes }}
+                        }
+                      </div>
+                    } @else if (morador.principal && morador.moradores_junto) {
+                      <div class="dica">com {{ morador.moradores_junto | nomes }}</div>
+                    }
                     @if (acessoEncerrado(morador)) {
                       <div><span class="etiqueta etiqueta--neutra" title="Para devolver o acesso, apague a data de saída no cadastro">Acesso encerrado</span></div>
                     } @else {
@@ -205,12 +215,14 @@
         </label>
       </div>
 
-      <div class="campo">
-        <label for="qtd_moradores">Pessoas no apartamento</label>
-        <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
-               placeholder="Ex.: 2 ou 1,5">
-        <div class="dica">Quantas pessoas moram lá, contando todas. Em branco, mantém o número atual.</div>
-      </div>
+      @if (form.controls.principal.value) {
+        <div class="campo">
+          <label for="qtd_moradores">Pessoas no apartamento</label>
+          <input type="text" inputmode="decimal" id="qtd_moradores" class="campo-curto" formControlName="qtd_moradores"
+                 placeholder="Ex.: 2 ou 1,5">
+          <div class="dica">Quantas pessoas moram lá, contando todas. Em branco, mantém o número atual.</div>
+        </div>
+      }
 
       <button type="submit" class="botao botao--largo" [disabled]="salvando()">Cadastrar</button>
     </form>

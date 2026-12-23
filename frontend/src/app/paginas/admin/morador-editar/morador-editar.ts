@@ -6,7 +6,8 @@ import { SenhaGerada } from '../../../compartilhado/senha-gerada';
 import { ApiService } from '../../../core/api.service';
 import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
-import { numeroBr } from '../../../core/formatos';
+import { numeroBr, nomesDaLista } from '../../../core/formatos';
+import { dataDeHoje } from '../../../core/cobranca';
 import { Apartamento, MoradorDetalhe } from '../../../core/modelos';
 import { ordenarLista } from '../../../core/ordenacao';
 import { PedidosSenhaService } from '../../../core/pedidos-senha.service';
@@ -58,6 +59,7 @@ export class MoradorEditar implements OnInit {
     this.api.buscarMorador(Number(this.id())).subscribe({
       next: (morador) => {
         this.morador.set(morador);
+        this.nomesJunto.set(nomesDaLista(morador.moradores_junto));
         this.form.setValue({
           nome: morador.nome,
           email: morador.email ?? '',
@@ -92,6 +94,28 @@ export class MoradorEditar implements OnInit {
     });
   }
 
+  // ---- Quem mora junto: um nome por linha ----
+  protected readonly nomesJunto = signal<string[]>([]);
+
+  protected adicionarNome(): void {
+    this.nomesJunto.update((lista) => [...lista, '']);
+  }
+
+  protected tirarNome(indice: number): void {
+    this.nomesJunto.update((lista) => lista.filter((_, i) => i !== indice));
+  }
+
+  protected mudarNome(indice: number, evento: Event): void {
+    const valor = (evento.target as HTMLInputElement).value;
+    this.nomesJunto.update((lista) => lista.map((nome, i) => (i === indice ? valor : nome)));
+  }
+
+  /** Com a data de saída já passada (ou hoje), a moradia vira histórico e não mexe no apartamento. */
+  protected jaSaiu(): boolean {
+    const saida = this.form.controls.data_saida.value;
+    return !!saida && saida <= dataDeHoje();
+  }
+
   salvar(): void {
     const morador = this.morador();
     if (!morador) return;
@@ -103,7 +127,8 @@ export class MoradorEditar implements OnInit {
     this.erro.set(null);
     this.salvando.set(true);
 
-    this.api.atualizarMorador(morador.id, this.form.getRawValue()).subscribe({
+    const moradoresJunto = this.nomesJunto().map((n) => n.trim()).filter(Boolean).join('\n');
+    this.api.atualizarMorador(morador.id, { ...this.form.getRawValue(), moradores_junto: moradoresJunto }).subscribe({
       next: () => this.router.navigate(['/admin/moradores']),
       error: (erro) => {
         this.erro.set(mensagemDeErro(erro));

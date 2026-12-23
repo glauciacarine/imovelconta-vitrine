@@ -1,3 +1,6 @@
+import re
+from datetime import date
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -27,10 +30,35 @@ def _em_resposta(db: Session, usuario: Usuario, detalhe: bool = False) -> dict:
     dados["apartamento_id"] = apartamento_id
     dados["apartamento_numero"] = apartamento.numero if apartamento else None
     if detalhe:
-        dados["qtd_moradores"] = apartamento.qtd_moradores if apartamento else None
+        # O número guardado na pessoa; para quem mora hoje e ainda não tem, o do apartamento
+        proprio = usuario.pessoas_no_apartamento
+        dados["qtd_moradores"] = proprio if proprio is not None or _ja_saiu(usuario) else (
+            apartamento.qtd_moradores if apartamento else None)
         for campo in ("leitura_luz_chegada", "leitura_luz_saida"):
             dados[campo] = getattr(usuario, campo)
     return dados
+
+
+def _ja_saiu(usuario: Usuario) -> bool:
+    return usuario.data_saida is not None and usuario.data_saida <= date.today()
+
+
+def nomes_da_lista(texto: str | None) -> list[str]:
+    """"Bia Lima\nCarlos Lima" (ou separados por vírgula, como era antes) → ["Bia Lima", "Carlos Lima"]."""
+    return [nome.strip() for nome in re.split(r"[\n,;]", texto or "") if nome.strip()]
+
+
+def _gravar_moradia(usuario: Usuario, quantidade: float | None, dados: esquemas.MoradorEntrada) -> float | None:
+    """Quem mora no apartamento: só no cadastro do(a) responsável (nº de pessoas e os nomes,
+    um por linha). Devolve o número que vai para o apartamento: só o de quem mora lá hoje
+    (quem já saiu fica só com o histórico)."""
+    if not dados.principal:
+        return None  # só o(a) responsável guarda e atualiza o número do apartamento
+    if quantidade is not None:
+        usuario.pessoas_no_apartamento = quantidade
+    if dados.moradores_junto is not None:
+        usuario.moradores_junto = "\n".join(nomes_da_lista(dados.moradores_junto))[:500] or None
+    return None if _ja_saiu(usuario) else quantidade
 
 
 def _gravar_mudanca(usuario: Usuario, dados: esquemas.MoradorEntrada) -> None:
@@ -116,7 +144,8 @@ def criar(
     db.add(usuario)
     db.flush()  # gera o id antes de criar o vínculo com o apartamento
 
-    gravar_apartamento_da_pessoa(db, usuario, dados.apartamento_id, dados.principal, quantidade)
+    para_o_apartamento = _gravar_moradia(usuario, quantidade, dados)
+    gravar_apartamento_da_pessoa(db, usuario, dados.apartamento_id, dados.principal, para_o_apartamento)
     db.commit()
     return _em_resposta(db, usuario)
 
@@ -141,7 +170,15 @@ def atualizar(
     nome, email, login = _limpar(dados)
 
     # ---- Conferências (nada é alterado antes de passar por todas) ----
-    mensagem = conferir_dados_pessoa(db, nome, email, login, ignorar_id=usuario.id)
+    # Quem já saiu (com a saída que está sendo salva agora) não precisa de e-mail nem usuário
+    saida = usuario.data_saida
+    if dados.data_saida is not None:
+        try:
+            saida = date.fromisoformat(dados.data_saida) if dados.data_saida.strip() else None
+        except ValueError:
+            saida = usuario.data_saida  # data inválida: o _gravar_mudanca avisa
+    ja_saiu = saida is not None and saida <= date.today()
+    mensagem = conferir_dados_pessoa(db, nome, email, login, ignorar_id=usuario.id, precisa_entrar=not ja_saiu)
     if mensagem:
         erro(mensagem)
 
@@ -170,7 +207,8 @@ def atualizar(
     if usuario.id != admin.id:
         usuario.ativo = dados.ativo
 
-    gravar_apartamento_da_pessoa(db, usuario, dados.apartamento_id, dados.principal, quantidade)
+    para_o_apartamento = _gravar_moradia(usuario, quantidade, dados)
+    gravar_apartamento_da_pessoa(db, usuario, dados.apartamento_id, dados.principal, para_o_apartamento)
     db.commit()
     return _em_resposta(db, usuario)
 

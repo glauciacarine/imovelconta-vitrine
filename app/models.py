@@ -100,9 +100,6 @@ class Apartamento(Base):
         order_by="ItemEmprestado.nome",
     )
 
-    # Quem também mora no apartamento e não tem acesso ao site (só os nomes, em texto)
-    outros_moradores: Mapped[str | None] = mapped_column(String(300), nullable=True)
-
     # Medidas, em metros quadrados: a área total e a de cada cômodo
     area_total_m2: Mapped[float | None] = mapped_column(Float, nullable=True)
     comodos: Mapped[list["Comodo"]] = relationship(
@@ -153,6 +150,10 @@ class Usuario(Base):
     )
 
     # Morador(a) responsável pelo apartamento (um por apartamento)
+    # Moradia, guardada na própria pessoa: não muda quando o apartamento muda de gente
+    pessoas_no_apartamento: Mapped[float | None] = mapped_column(Float, nullable=True)
+    moradores_junto: Mapped[str | None] = mapped_column(String(500), nullable=True)  # nomes, um por linha
+
     principal: Mapped[bool] = mapped_column(
         Boolean,
         default=False

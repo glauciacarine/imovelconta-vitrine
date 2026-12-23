@@ -96,12 +96,37 @@
       }
     }
 
-    <div class="campo">
-      <label for="qtd_moradores">Pessoas no apartamento</label>
-      <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
-             placeholder="Ex.: 2 ou 1,5">
-      <div class="dica">Quantas pessoas moram lá, contando todas. Em branco, mantém o número atual.</div>
-    </div>
+    @if (form.controls.principal.value) {
+      <h2 class="subtitulo-secao">Quem mora no apartamento</h2>
+      <p class="dica">
+        @if (jaSaiu()) {
+          Histórico de quando esta pessoa morava no apartamento. Fica guardado no cadastro dela e não altera o apartamento.
+        } @else {
+          Fica guardado no cadastro do(a) responsável. O número de pessoas também atualiza o apartamento, para a divisão da conta de água.
+        }
+      </p>
+      <div class="campo">
+        <label for="qtd_moradores">{{ jaSaiu() ? 'Pessoas no apartamento (na época)' : 'Pessoas no apartamento' }}</label>
+        <input type="text" inputmode="decimal" id="qtd_moradores" class="campo-curto" formControlName="qtd_moradores"
+               placeholder="Ex.: 2 ou 1,5">
+        <div class="dica">Contando todas, inclusive esta pessoa. Quem fica metade do mês conta como 0,5.</div>
+      </div>
+      <div class="campo">
+        <span class="rotulo-campo">{{ jaSaiu() ? 'Quem morava junto' : 'Quem mora junto' }}</span>
+        <div class="dica">Opcional. Quem divide o apartamento e não tem acesso ao site, um nome por linha.</div>
+        <div class="lista-nomes">
+          @for (nome of nomesJunto(); track $index; let i = $index) {
+            <div class="lista-nomes__linha">
+              <input type="text" [value]="nome" maxlength="100" placeholder="Nome e sobrenome"
+                     [attr.aria-label]="'Pessoa ' + (i + 1)" (input)="mudarNome(i, $event)">
+              <button type="button" class="botao-icone botao-icone--perigo" title="Tirar esta pessoa"
+                      [attr.aria-label]="'Tirar a pessoa ' + (i + 1)" (click)="tirarNome(i)">✕</button>
+            </div>
+          }
+        </div>
+        <button type="button" class="botao botao--pequeno botao--contorno" (click)="adicionarNome()">+ Adicionar pessoa</button>
+      </div>
+    }
 
     @if (!morador()?.administrador) {
       <div class="campo">

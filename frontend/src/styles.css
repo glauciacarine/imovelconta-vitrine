@@ -1211,3 +1211,12 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 @media (max-width: 600px) {
   .aviso-admin__topo .acoes { width: 100%; justify-content: flex-start; }
 }
+
+/* Campo de número curto (ex.: pessoas no apartamento) */
+.campo input.campo-curto { max-width: 160px; }
+
+/* Quem mora junto: um nome por linha */
+.rotulo-campo { display: block; font-weight: 600; margin-bottom: 4px; }
+.lista-nomes { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.lista-nomes__linha { display: flex; gap: 8px; align-items: center; }
+.lista-nomes__linha input { flex: 1; min-width: 0; }

@@ -92,7 +92,7 @@ class Apartamento(Esquema):
     numero: str
     descricao: str | None
     qtd_moradores: float | None
-    outros_moradores: str | None = None  # quem mora junto e não tem acesso ao site
+    moradores_junto: str | None = None  # quem mora junto hoje (do cadastro da moradora atual)
     instalacao_rge: str | None
     instalacao_rge_anterior: str | None = None
     ativo: bool
@@ -138,7 +138,6 @@ class ApartamentoEntrada(BaseModel):
     instalacao_rge: str | None = None
     instalacao_rge_anterior: str | None = None  # não enviado = mantém; vazio = apaga
     qtd_moradores: float | str | None = None  # aceita 1,5
-    outros_moradores: str | None = None  # não enviado = mantém
     ativo: bool = True
     divide_taxa_agua: bool | None = None  # não enviado = mantém o atual
     # Valores mensais. Não enviado (None) = mantém o atual; texto vazio = não cobra.
@@ -171,10 +170,13 @@ class Morador(Esquema):
     # Mudança (estas rotas são só da administração): com saída = Morador(a) antigo(a)
     data_chegada: date | None = None
     data_saida: date | None = None
+    # Moradia, guardada na pessoa (fica no histórico de quem saiu)
+    pessoas_no_apartamento: float | None = None
+    moradores_junto: str | None = None
 
 
 class MoradorDetalhe(Morador):
-    qtd_moradores: float | None = None  # do apartamento da pessoa
+    qtd_moradores: float | None = None  # da pessoa; sem ele, o do apartamento
     # Mudança (só a administração vê)
     leitura_luz_chegada: float | None = None
     leitura_luz_saida: float | None = None
@@ -188,6 +190,7 @@ class MoradorEntrada(BaseModel):
     apartamento_id: int | None = None
     principal: bool = False
     qtd_moradores: float | str | None = None
+    moradores_junto: str | None = None  # nomes, um por linha. Não enviado = mantém; vazio = apaga
     ativo: bool = True
     # Mudança. Não enviado (None) = mantém; texto vazio = apaga.
     data_chegada: str | None = None  # "AAAA-MM-DD"
