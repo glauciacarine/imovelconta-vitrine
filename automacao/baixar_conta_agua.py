@@ -3,7 +3,7 @@
 Uso (na pasta deste script, com o ambiente do Python ativado):
     python baixar_conta_agua.py                 baixa a conta do mês passado
     python baixar_conta_agua.py --mes 2026-11   baixa a conta de um mês
-    python baixar_conta_agua.py --enviar        também lança a conta no ImovelConta (pede confirmação)
+    python baixar_conta_agua.py --enviar        também manda a conta ao ImovelConta (fica aguardando a sua aprovação)
                                                 e manda se ela está paga
 
 O mês é o que aparece no cartão do histórico do site (ex.: "NOVEMBRO/26").
@@ -18,8 +18,9 @@ Como funciona:
    Se você apagar o PDF, ele baixa de novo. Se o PDF já existe, ele só confere a situação.
 4. Mostra a situação do cartão (PAGA, EM ABERTO ou EM ATRASO).
 5. Com --enviar: o ImovelConta lê o PDF e calcula a divisão entre os apartamentos; o
-   script mostra tudo e pergunta se pode lançar (a fatura de novembro entra na cobrança
-   de dezembro). Depois manda a situação, que aparece como selo na conta de água.
+   script mostra tudo e manda a conta, que fica aguardando a sua aprovação em Contas do mês
+   (a fatura de novembro entra na cobrança de dezembro). Depois manda a situação, que aparece
+   como selo na conta de água.
 
 O Chrome usa um perfil próprio (pasta perfil-corsan): o site pode lembrar o login e,
 nos próximos meses, nem pedir o código de novo.
@@ -64,8 +65,8 @@ def reais(valor) -> str:
 
 
 def lancar_no_imovelconta(site, arquivo: Path, mes: str) -> None:
-    """Lê o PDF no ImovelConta, mostra a divisão e lança se você confirmar."""
-    print(f"\n== Lançando a conta de água no ImovelConta")
+    """Lê o PDF no ImovelConta, mostra a divisão e deixa a conta aguardando a sua aprovação no site."""
+    print(f"\n== Mandando a conta de água para o ImovelConta")
     try:
         leitura = site.ler_agua(arquivo)
     except RuntimeError as falha:
@@ -89,19 +90,17 @@ def lancar_no_imovelconta(site, arquivo: Path, mes: str) -> None:
     if leitura.get("total") is None or leitura.get("taxa") is None:
         print("  ✗ Faltou ler o total ou a taxa: lance esta conta pela tela Contas do mês.")
         return
-    resposta = input(f"\n  Lançar a água na cobrança de {mes_por_extenso(referencia)}? (s/n) ").strip().lower()
-    if resposta not in ("s", "sim"):
-        print("  Não lancei.")
-        return
     try:
-        site.lancar_agua(arquivo, referencia, f"{leitura['total']:.2f}", f"{leitura['taxa']:.2f}",
-                         leitura.get("vencimento") or "")
-        print(f"  ✓ Conta de água lançada na cobrança de {mes_por_extenso(referencia)}")
+        site.agua_para_aprovar(arquivo)
+        print(f"  ✓ Conta de água da cobrança de {mes_por_extenso(referencia)} aguardando a sua aprovação: "
+              "confira e aprove em Contas do mês, no site.")
     except RuntimeError as falha:
-        if "já foi lançada" in str(falha):
+        if "aguardando" in str(falha):
+            print(f"  A conta de água de {mes_por_extenso(referencia)} já estava aguardando a sua aprovação no site.")
+        elif "já foi lançada" in str(falha):
             anexar_se_ja_lancada(site, arquivo, referencia)
         else:
-            print(f"  ✗ Não consegui lançar: {falha}")
+            print(f"  ✗ Não consegui mandar a conta de água: {falha}")
 
 
 def anexar_se_ja_lancada(site, arquivo: Path, referencia: str) -> bool:
@@ -344,7 +343,7 @@ def main() -> None:
 
 
 def agua_do_mes(config, mes: str, enviar: bool = True, site=None) -> bool:
-    """Baixa a conta de água do mês, lê a situação na CORSAN e (com enviar) lança no ImovelConta.
+    """Baixa a conta de água do mês, lê a situação na CORSAN e (com enviar) manda ao ImovelConta para aprovação.
 
     Usado pelo baixar_conta_agua.py e pelo menu. Devolve False se não conseguiu ler a situação.
     """

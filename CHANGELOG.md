@@ -4,6 +4,28 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 
 ## Dezembro de 2026
 
+### Adicionado (v33)
+- **Pix de cada cobrança** (Cobranças → Pix): tipo da chave (CPF, CNPJ, e-mail, celular ou aleatória), a chave conferida pelo tipo e o nome de quem recebe. No painel do(a) morador(a), a chave aparece em cada cobrança com o botão Copiar.
+- **Avisar que paguei:** o(a) morador(a) informa o pagamento da cobrança do mês ou da internet, com o comprovante opcional (PDF ou foto). A administração vê nas Pendências e confirma (com ou sem a data) ou recusa. O comprovante fica no Histórico de contas.
+- **Data do pagamento opcional:** ao lado do "Marcar paga", um calendário marca a cobrança como paga já com a data escolhida.
+- **Gerar de novo** as cobranças de um mês (mês passado, atual e próximos): confere tudo com o cadastro e atualiza, sem desmarcar o que já foi pago.
+- **Histórico em Word** de cada morador(a): Data, Referência, Aluguel, Água, Cond, IPTU, Internet e Total.
+- **Planilha do mês em Excel (.xlsx)** e impressão no formato da planilha de controle: Início, Fim, Nome, Apto, Pessoas, Data, Referência, Aluguel, Água, Cond, IPTU, Internet e Total.
+- **Coluna Total** (cobrança do mês + internet) no Resumo do mês.
+- **Características do apartamento** no painel, montadas a partir das medidas ("possui 2 quartos, 1 banheiro... e mede aproximadamente 41,30 m²").
+- **Conta de água para aprovar:** a automação manda a conta da Corsan para a aprovação da administração (Aprovar, Descartar ou Ver o PDF).
+- **Geração automática no dia 28** (`python -m app.gerar_mes_automatico`, pelo cron) com aviso por e-mail (`app/notificar.py`).
+- Automação: opção "Luz de um apartamento", só para conferir se está paga.
+
+### Mudado (v33)
+- **Tudo exato, com os centavos:** a cobrança do mês e o saldo do acerto de saída não são mais arredondados.
+- Quem ainda vai chegar não aparece nas cobranças nem vê os meses de antes da chegada; o card do valor mensal mostra aluguel + condomínio + IPTU do mês da chegada.
+- Os avisos aparecem só no painel dos(as) moradores(as), em cartões; o Wi-Fi fica alinhado ao número do apartamento.
+- Na vitrine, os comprovantes de pagamento entram no mesmo limite de espaço dos PDFs (1 MB por arquivo, 20 MB no total).
+
+### Corrigido (v33)
+- Na tela de Avisos da administração, os botões de cada aviso não passam mais da largura do celular.
+
 ### Adicionado (v32)
 - **Limite de espaço para os PDFs da demonstração pública:** até 1 MB por arquivo e 20 MB no total. Passou disso, a vitrine recusa novos envios com a mensagem "Espaço de demonstração cheio" até a limpeza diária. Os limites mudam pelas variáveis `PDF_MAXIMO_MB` e `ESPACO_PDFS_MB` (`0` = sem limite).
 

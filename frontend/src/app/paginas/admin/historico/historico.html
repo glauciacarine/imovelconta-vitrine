@@ -84,7 +84,41 @@
   <div class="aviso aviso--erro">{{ erro() }}</div>
 }
 
-<section class="cartao relatorio">
+@if (tabelaMes(); as tab) {
+  <!-- Impressão do mês: só a tabela, no formato da planilha de controle -->
+  <table class="impressao-mes">
+    <thead>
+      <tr>
+        @for (titulo of cabecalhoMes; track titulo) {
+          <th>{{ titulo }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of tab.linhas; track l.apto; let i = $index; let par = $even) {
+        <tr>
+          @if (i === 0) {
+            <td [attr.rowspan]="tab.linhas.length">{{ tab.inicioBr }}</td>
+            <td [attr.rowspan]="tab.linhas.length">{{ tab.fimBr }}</td>
+          }
+          <td [class.impressao-mes__cinza]="par">{{ l.nome }}</td>
+          <td [class.impressao-mes__cinza]="par">{{ l.apto }}</td>
+          <td>{{ numeroBr(l.pessoas, false) }}</td>
+          <td>{{ tab.data }}</td>
+          <td>{{ tab.referencia }}</td>
+          <td>{{ numeroBr(l.aluguel) }}</td>
+          <td>{{ numeroBr(l.agua) }}</td>
+          <td>{{ numeroBr(l.cond) }}</td>
+          <td>{{ numeroBr(l.iptu) }}</td>
+          <td>{{ numeroBr(l.internet) }}</td>
+          <td>{{ numeroBr(l.total) }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+<section class="cartao relatorio" [class.nao-imprimir]="tabelaMes()">
   <div class="relatorio__cabecalho">
     <h2>{{ cabecalho().titulo }}</h2>
     @for (linha of cabecalho().linhas; track linha) {

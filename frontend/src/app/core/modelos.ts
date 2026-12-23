@@ -304,6 +304,19 @@ export interface LeituraAgua {
   avisos: string[];
 }
 
+/** Conta de água que a automação baixou, esperando a aprovação da administração. */
+export interface AguaPendente {
+  id: number;
+  referencia: string; // mês da cobrança em que a água vai entrar
+  referencia_fatura: string | null; // mês impresso na fatura
+  total: number;
+  taxa: number;
+  vencimento: string | null;
+  nome_original: string | null;
+  criado_em: string;
+  leitura: LeituraAgua; // divisão calculada com os moradores de hoje
+}
+
 export interface LuzAutomatica {
   conta: Conta;
   apartamento_numero: string;
@@ -363,14 +376,20 @@ export interface Painel {
     numero: string;
     itens: Pick<Item, 'nome' | 'tipo_nome' | 'descricao' | 'numero_serie' | 'quantidade'>[];
     valor_aluguel: number | null;
+    valor_condominio: number | null;
+    valor_iptu: number | null; // parcela mensal
     valor_internet: number | null;
     redes_wifi: { nome: string; senha: string | null }[];
+    area_total_m2?: number | null;
+    comodos?: { nome: string }[];
   }[];
   endereco: Omit<Predio, 'cep' | 'preenchido'> | null;
   avisos: Pick<Aviso, 'id' | 'titulo' | 'texto' | 'criado_em'>[];
   contas: ContaDoMorador[];
   contas_de_luz: ContaDeLuz[];
   acerto?: Acerto | null; // acerto de saída, depois que a administração salva
+  pix?: { mes?: ChavePix | null; internet?: ChavePix | null } | null; // chaves Pix para copiar
+  pagamentos_informados?: { apartamento_id: number; referencia: string; tipo: 'mes' | 'internet' }[];
 }
 
 // ---------- Acerto de saída ----------
@@ -417,7 +436,7 @@ export interface Acerto {
   total_cobrar: number;
   total_devolver: number;
   diferenca: number;
-  saldo: number; // sem centavos; positivo = a pessoa paga, negativo = recebe
+  saldo: number; // exato, com os centavos; positivo = a pessoa paga, negativo = recebe
   avisos: string[];
 }
 
@@ -456,10 +475,48 @@ export interface LinhaHistoricoContas {
   situacao: SituacaoConcessionaria | null;
   situacao_paga_em: string | null;
   situacao_conferida_em: string | null;
+  comprovante_id?: number | null; // comprovante do pagamento informado pelo(a) morador(a)
 }
 
 export interface HistoricoDeContas {
   linhas: LinhaHistoricoContas[];
   apartamentos: { id: number; numero: string }[];
   moradores: { id: number; nome: string; saiu: boolean }[];
+}
+
+// ---------- Pagamento informado pelo(a) morador(a) ----------
+
+export interface PagamentoInformado {
+  id: number;
+  apartamento_id: number;
+  apartamento_numero: string;
+  morador_nome: string;
+  referencia: string; // "AAAA-MM"
+  tipo: 'mes' | 'internet';
+  situacao: 'pendente' | 'confirmado' | 'recusado';
+  criado_em: string;
+  tem_comprovante: boolean;
+  em_aberto: number;
+}
+
+// ---------- Chaves Pix (Cobranças → Pix) ----------
+
+export type CobrancaPix = 'mes' | 'internet';
+export type TipoPix = 'cpf' | 'cnpj' | 'email' | 'celular' | 'aleatoria' | '';
+
+export interface ChavePix {
+  id: number;
+  cobranca: CobrancaPix;
+  tipo: TipoPix;
+  tipo_nome: string; // "E-mail", "CPF"...
+  chave: string; // sem pontuação: é o que se copia
+  chave_formatada: string; // para ler
+  nome: string; // quem recebe
+}
+
+export interface ChavePixEntrada {
+  cobranca: CobrancaPix;
+  tipo: TipoPix;
+  chave: string;
+  nome: string;
 }

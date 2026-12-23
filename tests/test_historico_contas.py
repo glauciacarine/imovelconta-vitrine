@@ -51,7 +51,7 @@ def test_por_mes_tem_cobranca_internet_e_luz_com_nome(db):
     assert [(l.tipo, l.apartamento_numero) for l in h.linhas] == [
         ("mes", "101"), ("internet", "101"), ("luz", "101"), ("luz", "102")]
     mes = h.linhas[0]
-    assert mes.valor == 750.0 and mes.aberto == 700.0 and not mes.paga  # 750,74 → 750; água paga
+    assert mes.valor == 750.74 and mes.aberto == 700.0 and not mes.paga  # exato, com os centavos; água paga
     assert [i.nome for i in mes.itens] == ["Aluguel", "Água"]
     luz = h.linhas[2]
     assert luz.morador_nome == "Bia Souza" and luz.valor == 94.82 and luz.vencimento == date(2025, 4, 4)

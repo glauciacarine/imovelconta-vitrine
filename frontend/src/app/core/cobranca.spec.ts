@@ -1,20 +1,21 @@
-import { apartamentoVazio, faltaPagar, semCentavos, vencimentoDoMes } from './cobranca';
+import { apartamentoVazio, faltaPagar, valorExato, vencimentoDoMes } from './cobranca';
 
 describe('cobrança do mês', () => {
-  it('tira os centavos arredondando para baixo', () => {
-    expect(semCentavos(980.74)).toBe(980);
-    expect(semCentavos(1170.37)).toBe(1170);
-    expect(semCentavos(1060)).toBe(1060);
+  it('cobra o valor exato, com os centavos, sem arredondar', () => {
+    expect(valorExato(980.74)).toBe(980.74);
+    expect(valorExato(1170.37)).toBe(1170.37);
+    expect(valorExato(1060)).toBe(1060);
   });
 
-  it('não perde um real por erro de conta (980,9999999 continua 980)', () => {
-    expect(semCentavos(0.1 + 0.2 + 979.7)).toBe(980);
+  it('tira só o erro de conta do computador (0,1 + 0,2 = 0,3)', () => {
+    expect(valorExato(0.1 + 0.2)).toBe(0.3);
+    expect(valorExato(0.1 + 0.2 + 979.7)).toBe(980);
   });
 
-  it('calcula quanto falta pagar sobre o total sem centavos', () => {
-    // total 980,74 → cobrado 980; aluguel de 900 pago → falta 80
-    expect(faltaPagar(980, 900)).toBe(80);
-    expect(faltaPagar(980, 980.74)).toBe(0);
+  it('calcula quanto falta pagar sobre o total exato', () => {
+    // total 980,74; aluguel de 900 pago → falta 80,74
+    expect(faltaPagar(980.74, 900)).toBe(80.74);
+    expect(faltaPagar(980.74, 980.74)).toBe(0);
   });
 
   it('vence no dia 5 do próprio mês (a cobrança de dezembro vence em 05/12)', () => {

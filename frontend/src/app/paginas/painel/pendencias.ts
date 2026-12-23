@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { PagarComData } from '../../compartilhado/pagar-com-data';
 import { ApiService } from '../../core/api.service';
 import { Dialogo } from '../../core/dialogo.service';
-import { faltaPagar, mesAnterior, mesDeHoje, motivoForaDaSoma, semCentavos, vencimentoDoMes } from '../../core/cobranca';
+import { faltaPagar, mesAnterior, mesDeHoje, motivoForaDaSoma, valorExato, vencimentoDoMes } from '../../core/cobranca';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
-import { Apartamento, AvisoReajuste, Cobranca, Conta, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
+import { Apartamento, AvisoReajuste, Cobranca, Conta, PagamentoInformado, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
 import { compararValores as ordem } from '../../core/ordenacao';
 import { PedidosSenhaService } from '../../core/pedidos-senha.service';
 
@@ -15,7 +16,7 @@ interface MesEmAberto {
   referencia: string;
   apartamentoId: number;
   apartamento: string;
-  total: number; // sem os centavos
+  total: number; // exato, com os centavos
   falta: number;
   vencimento: string;
   vencida: boolean;
@@ -44,16 +45,17 @@ function somar(a: number, b: number): number {
 @Component({
   selector: 'app-pendencias',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DataBrPipe, MesBrPipe, ReaisPipe],
+  imports: [RouterLink, DataBrPipe, MesBrPipe, ReaisPipe, PagarComData],
   templateUrl: './pendencias.html',
 })
 export class Pendencias implements OnInit {
-  private readonly api = inject(ApiService);
+  protected readonly api = inject(ApiService);
   protected readonly dialogo = inject(Dialogo);
   protected readonly pedidos = inject(PedidosSenhaService);
 
   protected readonly contas = signal<Conta[]>([]);
   protected readonly reajustes = signal<AvisoReajuste[]>([]);
+  protected readonly informados = signal<PagamentoInformado[]>([]); // avisados pelos(as) moradores(as)
   protected readonly apartamentos = signal<Apartamento[]>([]);
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
@@ -68,6 +70,7 @@ export class Pendencias implements OnInit {
     this.pedidos.carregar();
     this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
     this.api.listarReajustes().subscribe((lista) => this.reajustes.set(lista));
+    this.api.pagamentosInformados().subscribe((lista) => this.informados.set(lista));
     this.api.listarContas().subscribe({
       next: (lista) => {
         this.contas.set(lista);
@@ -125,9 +128,9 @@ export class Pendencias implements OnInit {
 
     const lista: MesEmAberto[] = [];
     for (const { item, soma, pago, vencGerado, pessoas, aluguel, morador } of grupos.values()) {
-      // Fora da soma (vazio, apartamento de uso próprio, condomínio): ninguém deve nada
+      // Fora da soma (vazio, apartamento da família, condomínio): ninguém deve nada
       if (motivoForaDaSoma(pessoas, aluguel, morador)) continue;
-      item.total = semCentavos(soma);
+      item.total = valorExato(soma);
       item.falta = faltaPagar(item.total, pago);
       if (!item.falta) continue;
       item.vencimento = vencGerado ?? vencimentoDoMes(item.referencia);
@@ -163,10 +166,10 @@ export class Pendencias implements OnInit {
       .sort((a, b) => a.referencia.localeCompare(b.referencia) || ordem(a.apartamento_numero ?? '', b.apartamento_numero ?? '')),
   );
 
-  // Somas sempre sem os centavos
-  protected readonly faltaMes = computed(() => semCentavos(this.mesesEmAberto().reduce((s, m) => somar(s, m.falta), 0)));
+  // Somas sempre exatas
+  protected readonly faltaMes = computed(() => valorExato(this.mesesEmAberto().reduce((s, m) => somar(s, m.falta), 0)));
   protected readonly faltaInternet = computed(() =>
-    semCentavos(this.internetEmAberto().reduce((s, i) => somar(s, i.cobranca.valor), 0)),
+    valorExato(this.internetEmAberto().reduce((s, i) => somar(s, i.cobranca.valor), 0)),
   );
 
   /** O que falta fazer no mês da vez: gerar cobranças, lançar a água, enviar contas de luz. */
@@ -200,6 +203,7 @@ export class Pendencias implements OnInit {
       !this.concessionariaEmAtraso().length &&
       !this.tarefas().length &&
       !this.pedidos.quantidade() &&
+      !this.informados().length &&
       !this.reajustes().length,
   );
 
@@ -216,9 +220,8 @@ export class Pendencias implements OnInit {
     });
   }
 
-  async marcarMes(item: MesEmAberto): Promise<void> {
-    if (!(await this.dialogo.confirmar(`Marcar como paga a cobrança de ${item.referencia.split('-').reverse().join('/')} do apartamento ${item.apartamento}?`))) return;
-    this.api.marcarMesPago(item.referencia, item.apartamentoId, true).subscribe({
+  marcarMes(item: MesEmAberto, data: string | null = null): void {
+    this.api.marcarMesPago(item.referencia, item.apartamentoId, true, data).subscribe({
       next: (atualizadas) => {
         this.atualizar(atualizadas);
         this.dialogo.sucesso(`Apto ${item.apartamento}: cobrança paga`);
@@ -227,12 +230,36 @@ export class Pendencias implements OnInit {
     });
   }
 
-  marcarInternet(item: InternetEmAberto): void {
-    this.api.marcarCobranca(item.cobranca.id, true).subscribe({
+  marcarInternet(item: InternetEmAberto, data: string | null = null): void {
+    this.api.marcarCobranca(item.cobranca.id, true, data).subscribe({
       next: (atualizada) => {
         this.atualizar([atualizada]);
         this.dialogo.sucesso(`Apto ${item.cobranca.apartamento_numero}: internet paga`);
       },
+      error: (erro) => this.erro.set(mensagemDeErro(erro)),
+    });
+  }
+
+  /** Confirma o pagamento avisado: marca como paga (com a data, se escolheu no calendário). */
+  confirmarInformado(item: PagamentoInformado, data: string | null = null): void {
+    this.api.confirmarPagamentoInformado(item.id, data).subscribe({
+      next: () => {
+        this.informados.update((lista) => lista.filter((i) => i.id !== item.id));
+        this.api.listarContas().subscribe((lista) => this.contas.set(lista)); // atualiza o que está em aberto
+        this.dialogo.sucesso(`Apto ${item.apartamento_numero}: pagamento confirmado`);
+      },
+      error: (erro) => this.erro.set(mensagemDeErro(erro)),
+    });
+  }
+
+  async recusarInformado(item: PagamentoInformado): Promise<void> {
+    const ok = await this.dialogo.confirmar(
+      `Recusar o pagamento informado pelo apto ${item.apartamento_numero}? A cobrança continua em aberto.`,
+      { botao: 'Recusar' },
+    );
+    if (!ok) return;
+    this.api.recusarPagamentoInformado(item.id).subscribe({
+      next: () => this.informados.update((lista) => lista.filter((i) => i.id !== item.id)),
       error: (erro) => this.erro.set(mensagemDeErro(erro)),
     });
   }

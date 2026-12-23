@@ -1,13 +1,16 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.api.acerto import montar_acerto
-from app.api.esquemas import Painel
+from app.api.pix import chaves_do_painel
+from app.api.esquemas import ApartamentoDoMorador, Painel
 from app.database import get_db
-from app.models import Apartamento, Aviso, Cobranca, Conta, Predio, Usuario, UsuarioApartamento
-from app.regras import chave_numero, mesmo_morador
+from app.models import Apartamento, Aviso, Cobranca, Conta, PagamentoInformado, Predio, Usuario, UsuarioApartamento
+from app.regras import aluguel_vigente, chave_numero, mesmo_morador
 
 router = APIRouter(tags=["Painel do(a) morador(a)"])
 
@@ -63,7 +66,8 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
 
     # Contas: só a parte de cada apartamento da pessoa, das mais recentes para as mais antigas.
     # Só as cobranças com o nome dela: os meses em que o apartamento estava vazio (sem nome)
-    # ou era de outra pessoa não aparecem.
+    # ou era de outra pessoa não aparecem. E nunca um mês antes da chegada dela.
+    chegada = usuario.data_chegada.strftime("%Y-%m") if usuario.data_chegada else None
     cobrancas = [
         c
         for c in (
@@ -73,7 +77,7 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
             .order_by(Conta.referencia.desc(), Conta.tipo, Cobranca.id)
             .all()
         )
-        if mesmo_morador(usuario.nome, c.morador_nome)
+        if mesmo_morador(usuario.nome, c.morador_nome) and not (chegada and c.conta.referencia < chegada)
     ]
     contas = [
         {
@@ -127,19 +131,42 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
 
     return {
         "usuario": usuario,
-        "apartamentos": apartamentos,
+        "apartamentos": [_apartamento_do_morador(a, usuario) for a in apartamentos],
         "endereco": endereco,
         "avisos": avisos,
         "contas": contas,
         "contas_de_luz": contas_de_luz,
         "acerto": montar_acerto(db, usuario, somente_salvo=True),
+        "pix": chaves_do_painel(db),
+        # Pagamentos que a pessoa avisou e ainda esperam a confirmação da administração
+        "pagamentos_informados": [] if usuario.administrador else [
+            {"apartamento_id": p.apartamento_id, "referencia": p.referencia, "tipo": p.tipo}
+            for p in db.query(PagamentoInformado).filter(
+                PagamentoInformado.situacao == "pendente",
+                PagamentoInformado.apartamento_id.in_([a.id for a in apartamentos]),
+            )
+        ],
     }
 
 
-def inicio_da_moradia(usuario: Usuario, cobrancas: list[Cobranca]) -> str | None:
-    """Mês ("AAAA-MM") em que a pessoa começou a morar: o da data de chegada ou o da
-    primeira cobrança com o nome dela, o que vier antes. None = não dá para saber."""
-    meses = [c.conta.referencia for c in cobrancas]
+def _apartamento_do_morador(apartamento: Apartamento, usuario: Usuario) -> ApartamentoDoMorador:
+    """O apartamento como a pessoa vê. O aluguel mensal é o que vale para ela: o do mês de hoje
+    ou, para quem ainda vai chegar, o do mês da chegada (nunca o de um mês antes de ela morar lá)."""
+    dados = ApartamentoDoMorador.model_validate(apartamento)
+    if usuario.administrador:
+        return dados
+    mes = date.today().strftime("%Y-%m")
     if usuario.data_chegada is not None:
-        meses.append(usuario.data_chegada.strftime("%Y-%m"))
+        mes = max(mes, usuario.data_chegada.strftime("%Y-%m"))
+    linha = aluguel_vigente(apartamento.alugueis, mes)
+    valor = linha.valor_centavos / 100 if linha is not None and linha.valor_centavos else None
+    return dados.model_copy(update={"valor_aluguel": valor})
+
+
+def inicio_da_moradia(usuario: Usuario, cobrancas: list[Cobranca]) -> str | None:
+    """Mês ("AAAA-MM") em que a pessoa começou a morar: o da data de chegada; sem ela, o da
+    primeira cobrança com o nome dela. None = não dá para saber."""
+    if usuario.data_chegada is not None:
+        return usuario.data_chegada.strftime("%Y-%m")
+    meses = [c.conta.referencia for c in cobrancas]
     return min(meses) if meses else None

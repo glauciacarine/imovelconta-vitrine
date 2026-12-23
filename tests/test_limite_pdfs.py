@@ -21,3 +21,13 @@ def test_sem_limite_quando_espaco_e_zero(tmp_path, monkeypatch):
     monkeypatch.setattr(contas, "PASTA_CONTAS", tmp_path)
     monkeypatch.setattr(contas, "ESPACO_PDFS_MB", 0)
     assert contas.espaco_esgotado(10**9) is None
+
+
+def test_comprovantes_de_pagamento_contam_no_mesmo_espaco(tmp_path, monkeypatch):
+    (tmp_path / "contas").mkdir()
+    (tmp_path / "comprovantes").mkdir()
+    monkeypatch.setattr(contas, "PASTA_CONTAS", tmp_path / "contas")
+    monkeypatch.setattr(contas, "PASTA_COMPROVANTES", tmp_path / "comprovantes")
+    monkeypatch.setattr(contas, "ESPACO_PDFS_MB", 1)
+    (tmp_path / "comprovantes" / "foto.jpg").write_bytes(b"\xff\xd8\xff" + b"x" * (900 * 1024))
+    assert "Espaço de demonstração cheio" in contas.espaco_esgotado(200 * 1024)

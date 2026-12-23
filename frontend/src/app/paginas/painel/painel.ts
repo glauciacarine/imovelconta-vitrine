@@ -4,11 +4,13 @@ import { RouterLink } from '@angular/router';
 import { Icone } from '../../compartilhado/icone';
 import { AcertoResumo } from '../../compartilhado/acerto-resumo';
 import { SeloSituacao } from '../../compartilhado/selo-situacao';
+import { frasesDasCaracteristicas } from '../../core/caracteristicas';
+import { Dialogo } from '../../core/dialogo.service';
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
-import { faltaPagar, semCentavos, vencimentoDoMes } from '../../core/cobranca';
-import { ContaDeLuz, ContaDoMorador, Painel, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
+import { faltaPagar, valorExato, vencimentoDoMes } from '../../core/cobranca';
+import { ChavePix, ContaDeLuz, ContaDoMorador, Painel, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
 import { Pendencias } from './pendencias';
 
 /** Cobrança única do mês de um apartamento: aluguel + água + condomínio + IPTU. */
@@ -50,6 +52,7 @@ export interface ProximoPagamento {
   vencimento: string | null;
   paga: boolean;
   aberto: number; // quanto falta pagar
+  partes?: { nome: string; valor: number }[]; // valor mensal: o que entra no total (sem a internet)
 }
 
 /** Painel do(a) morador(a): apartamento, contas, itens emprestados, endereço e avisos. */
@@ -61,6 +64,7 @@ export interface ProximoPagamento {
 })
 export class PainelMorador implements OnInit {
   protected readonly api = inject(ApiService);
+  private readonly dialogo = inject(Dialogo);
 
   /** Vem da rota /admin/moradores/:id/painel: a administração vendo o painel de outra pessoa. */
   readonly id = input<string>();
@@ -104,8 +108,8 @@ export class PainelMorador implements OnInit {
     const ordem = ['aluguel', 'agua', 'iptu', 'condominio'];
     for (const grupo of grupos.values()) {
       grupo.itens.sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo));
-      // A cobrança do mês é sem os centavos (arredondada para baixo)
-      grupo.total = semCentavos(grupo.total);
+      // A cobrança do mês é exata, com os centavos
+      grupo.total = valorExato(grupo.total);
       grupo.aberto = faltaPagar(grupo.total, pagos.get(grupo) ?? 0);
       // Um vencimento para o mês todo: o das cobranças geradas, ou o dia 5 do mês seguinte
       grupo.vencimento =
@@ -193,11 +197,21 @@ export class PainelMorador implements OnInit {
           tipo: 'aluguel', nome: 'Cobrança', itens: mes.itens, apartamento: apartamento.numero,
           referencia: mes.referencia, valor: mes.total, vencimento: mes.vencimento, paga: mes.aberto === 0, aberto: mes.aberto,
         });
-      } else if (apartamento.valor_aluguel) {
-        cartoes.push({
-          tipo: 'aluguel', nome: 'Aluguel', itens: [], apartamento: apartamento.numero,
-          referencia: null, valor: apartamento.valor_aluguel, vencimento: null, paga: false, aberto: 0,
-        });
+      } else {
+        // Cobrança ainda não gerada: o total mensal cadastrado (aluguel + condomínio + IPTU),
+        // sem a internet, que tem o cartão dela. A água entra quando a conta chegar.
+        const partes = [
+          { nome: 'Aluguel', valor: apartamento.valor_aluguel ?? 0 },
+          { nome: 'Condomínio', valor: apartamento.valor_condominio ?? 0 },
+          { nome: 'IPTU', valor: apartamento.valor_iptu ?? 0 },
+        ].filter((p) => p.valor > 0);
+        if (partes.length) {
+          cartoes.push({
+            tipo: 'aluguel', nome: 'Cobrança do mês', itens: [], apartamento: apartamento.numero,
+            referencia: null, valor: valorExato(partes.reduce((s, p) => s + p.valor, 0)),
+            vencimento: null, paga: false, aberto: 0, partes,
+          });
+        }
       }
 
       const internet = painel.contas.find((c) => c.tipo === 'internet' && c.apartamento_numero === apartamento.numero);
@@ -217,12 +231,12 @@ export class PainelMorador implements OnInit {
     return cartoes;
   });
 
-  /** O que falta pagar das cobranças do mês (sem os centavos). A internet tem total separado. */
+  /** O que falta pagar das cobranças do mês (exato). A internet tem total separado. */
   protected readonly emAbertoMes = computed(() =>
-    semCentavos(this.historico().filter((l) => l.nome !== 'Internet' && !l.luz).reduce((soma, l) => somar(soma, l.aberto), 0)),
+    valorExato(this.historico().filter((l) => l.nome !== 'Internet' && !l.luz).reduce((soma, l) => somar(soma, l.aberto), 0)),
   );
   protected readonly emAbertoInternet = computed(() =>
-    semCentavos(this.historico().filter((l) => l.nome === 'Internet').reduce((soma, l) => somar(soma, l.aberto), 0)),
+    valorExato(this.historico().filter((l) => l.nome === 'Internet').reduce((soma, l) => somar(soma, l.aberto), 0)),
   );
 
   ngOnInit(): void {
@@ -235,6 +249,11 @@ export class PainelMorador implements OnInit {
   }
 
   /** Linhas do endereço, já com o número do apartamento. */
+  /** "O apartamento 102 possui 1 quarto, 1 banheiro... e mede aproximadamente 38,00 m²." */
+  protected caracteristicas(apartamento: Painel['apartamentos'][number]): string | null {
+    return frasesDasCaracteristicas(apartamento.numero, apartamento.comodos, apartamento.area_total_m2);
+  }
+
   linhasDoEndereco(numeroApartamento: string): string[] {
     const e = this.dados()?.endereco;
     if (!e) return [];
@@ -260,6 +279,65 @@ export class PainelMorador implements OnInit {
       else novo.add(chave);
       return novo;
     });
+  }
+
+  // ---------- Avisar que paguei (comprovante opcional) ----------
+
+  protected readonly avisando = signal<string | null>(null); // qual item está com o formulário aberto
+  protected readonly enviandoAviso = signal(false);
+  private comprovante: File | null = null;
+
+  protected chaveDo(proximo: ProximoPagamento): string {
+    return `${proximo.tipo}-${proximo.apartamento}-${proximo.referencia}`;
+  }
+
+  private apartamentoId(numero: string): number | undefined {
+    return this.dados()?.apartamentos.find((a) => a.numero === numero)?.id;
+  }
+
+  protected jaInformado(proximo: ProximoPagamento): boolean {
+    const tipo = proximo.tipo === 'internet' ? 'internet' : 'mes';
+    const id = this.apartamentoId(proximo.apartamento);
+    return (this.dados()?.pagamentos_informados ?? []).some(
+      (p) => p.apartamento_id === id && p.referencia === proximo.referencia && p.tipo === tipo,
+    );
+  }
+
+  protected abrirAviso(proximo: ProximoPagamento): void {
+    this.comprovante = null;
+    this.avisando.set(this.chaveDo(proximo));
+  }
+
+  protected escolherComprovante(evento: Event): void {
+    this.comprovante = (evento.target as HTMLInputElement).files?.[0] ?? null;
+  }
+
+  protected enviarAviso(proximo: ProximoPagamento): void {
+    const id = this.apartamentoId(proximo.apartamento);
+    if (!id || !proximo.referencia) return;
+    const tipo = proximo.tipo === 'internet' ? 'internet' : 'mes';
+    this.enviandoAviso.set(true);
+    this.api.informarPagamento(id, proximo.referencia, tipo, this.comprovante).subscribe({
+      next: () => {
+        this.dados.update((d) => d && {
+          ...d,
+          pagamentos_informados: [...(d.pagamentos_informados ?? []), { apartamento_id: id, referencia: proximo.referencia!, tipo }],
+        });
+        this.avisando.set(null);
+        this.enviandoAviso.set(false);
+        this.dialogo.sucesso('Pagamento informado. A administração vai conferir.');
+      },
+      error: (erro) => {
+        this.enviandoAviso.set(false);
+        this.dialogo.erro(mensagemDeErro(erro));
+      },
+    });
+  }
+
+  /** Chave Pix da cobrança do mês ou da internet (cadastradas em Cobranças → Pix). */
+  protected chavePix(tipo: string): ChavePix | null {
+    const pix = this.dados()?.pix;
+    return (tipo === 'internet' ? pix?.internet : pix?.mes) ?? null;
   }
 
   copiarWifi(texto: string, chave: string): void {

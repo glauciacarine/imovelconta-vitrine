@@ -325,6 +325,7 @@ class Conta(BaseModel):
 
 class MarcarPaga(BaseModel):
     paga: bool
+    paga_em: date | None = None  # opcional: o dia em que foi pago (vazio = paga, sem data)
 
 
 class MarcarMesPago(BaseModel):
@@ -332,6 +333,7 @@ class MarcarMesPago(BaseModel):
     referencia: str  # "AAAA-MM"
     apartamento_id: int
     paga: bool
+    paga_em: date | None = None  # opcional: o dia em que foi pago (vazio = paga, sem data)
 
 
 class ParteAgua(BaseModel):
@@ -356,6 +358,19 @@ class LeituraAgua(BaseModel):
     divisao: list[ParteAgua]
     soma: float
     avisos: list[str]
+
+
+class AguaPendente(BaseModel):
+    """Conta de água esperando a aprovação, com a divisão calculada com os moradores de hoje."""
+    id: int
+    referencia: str  # mês da cobrança em que a água vai entrar
+    referencia_fatura: str | None
+    total: float
+    taxa: float
+    vencimento: date | None
+    nome_original: str | None
+    criado_em: datetime
+    leitura: LeituraAgua
 
 
 class SituacaoConta(BaseModel):
@@ -409,15 +424,24 @@ class RedeDoMorador(Esquema):
     senha: str | None
 
 
+class ComodoDoMorador(Esquema):
+    nome: str  # só o nome: os m² de cada cômodo não aparecem para os(as) Moradores(as)
+
+
 class ApartamentoDoMorador(Esquema):
     id: int
     numero: str
     itens: list[ItemDoMorador]
     # Valores mensais, para a moradora saber quanto vem antes de a cobrança ser gerada
     valor_aluguel: float | None
+    valor_condominio: float | None
+    valor_iptu: float | None
     valor_internet: float | None
     # Wi-Fi: só os apartamentos da própria pessoa chegam aqui
     redes_wifi: list["RedeDoMorador"]
+    # Características: os cômodos e a área total, do cadastro de medidas
+    area_total_m2: float | None = None
+    comodos: list[ComodoDoMorador] = []
 
 
 class AvisoDoMorador(Esquema):
@@ -467,6 +491,34 @@ class ContaDeLuz(BaseModel):
     situacao_conferida_em: datetime | None = None
 
 
+class PagamentoAvisado(BaseModel):
+    apartamento_id: int
+    referencia: str
+    tipo: str  # "mes" ou "internet"
+
+
+class ChavePixSaida(BaseModel):
+    id: int
+    cobranca: str  # "mes" ou "internet"
+    tipo: str  # "cpf", "cnpj", "email", "celular", "aleatoria" ("" = falta informar)
+    tipo_nome: str  # "E-mail", "CPF"...
+    chave: str  # sem pontuação: é o que se copia
+    chave_formatada: str  # para ler: 000.000.000-00, (54) 99999-9999...
+    nome: str  # quem recebe
+
+
+class ChavePixEntrada(BaseModel):
+    cobranca: str
+    tipo: str
+    chave: str
+    nome: str
+
+
+class PixDoMorador(BaseModel):
+    mes: ChavePixSaida | None = None  # cobrança do mês
+    internet: ChavePixSaida | None = None
+
+
 class Painel(BaseModel):
     usuario: UsuarioSessao
     apartamentos: list[ApartamentoDoMorador]
@@ -474,7 +526,9 @@ class Painel(BaseModel):
     avisos: list[AvisoDoMorador]
     contas: list[ContaDoMorador]
     contas_de_luz: list[ContaDeLuz]
-    acerto: "Acerto | None" = None  # acerto de saída salvo pela administração
+    acerto: "Acerto | None" = None
+    pix: "PixDoMorador | None" = None  # chaves Pix para copiar
+    pagamentos_informados: list["PagamentoAvisado"] = []  # aguardando a confirmação  # acerto de saída salvo pela administração
 
 
 class Ok(BaseModel):

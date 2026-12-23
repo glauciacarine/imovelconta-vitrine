@@ -6,6 +6,7 @@ import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento, Conta, Morador } from '../../../core/modelos';
 import { ordenarLista } from '../../../core/ordenacao';
+import { CABECALHO_MES, gerarXlsxDoMes, tabelaDoMes } from './planilha-mes';
 import { NOME_COLUNA, dataBr, gerarCsv, hojeIso, mesCurto, montarRelatorio } from './relatorio';
 
 type Modo = 'apartamento' | 'mes' | 'morador';
@@ -151,10 +152,25 @@ export class Historico implements OnInit {
     this.ate.set('');
   }
 
-  /** Planilha .csv: abre no Excel com os valores como números (dá para somar). */
+  /** Por mês: a tabela no formato da planilha de controle (para a impressão e o .xlsx). */
+  protected readonly cabecalhoMes = CABECALHO_MES;
+  protected readonly tabelaMes = computed(() => {
+    const relatorio = this.relatorio();
+    return relatorio && this.modo() === 'mes' ? tabelaDoMes(relatorio, this.mes()) : null;
+  });
+
+  /** Por mês: Excel (.xlsx) igual à planilha de controle. Nos outros: .csv que abre no Excel. */
   baixarPlanilha(): void {
     const relatorio = this.relatorio();
     if (!relatorio) return;
+    const tabela = this.tabelaMes();
+    if (tabela) {
+      const arquivo = gerarXlsxDoMes(tabela, `${tabela.referencia} ${this.mes().slice(0, 4)}`);
+      this.baixar(new Blob([arquivo as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }), `cobrancas-${this.mes()}.xlsx`);
+      return;
+    }
     const { titulo, linhas } = this.cabecalho();
     const csv = gerarCsv(
       relatorio, this.linhasPorMes(), [titulo, ...linhas, `Gerado em ${this.geradoEm}`], this.porMorador(),
@@ -167,7 +183,11 @@ export class Historico implements OnInit {
       : this.porApartamento()
         ? `historico-apto-${(this.apartamento()?.numero ?? '').replace(/[^\w-]+/g, '')}.csv`
         : `resumo-${this.mes()}.csv`;
-    const endereco = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    this.baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nome);
+  }
+
+  private baixar(arquivo: Blob, nome: string): void {
+    const endereco = URL.createObjectURL(arquivo);
     const link = document.createElement('a');
     link.href = endereco;
     link.download = nome;
@@ -175,8 +195,22 @@ export class Historico implements OnInit {
     URL.revokeObjectURL(endereco);
   }
 
+  /** 1009.36 → "1009,36" (como na planilha, sem ponto de milhar); pessoas: 1.5 → "1,5". */
+  protected numeroBr(valor: number | null, centavos = true): string {
+    if (valor === null) return '';
+    return centavos ? valor.toFixed(2).replace('.', ',') : String(valor).replace('.', ',');
+  }
+
   /** Abre a janela de impressão do navegador. Lá dá para escolher "Salvar como PDF". */
   imprimir(): void {
+    // Por mês: a tabela larga sai com a folha deitada (só nesta impressão)
+    let folhaDeitada: HTMLStyleElement | null = null;
+    if (this.tabelaMes()) {
+      folhaDeitada = document.createElement('style');
+      folhaDeitada.textContent = '@page { size: A4 landscape; margin: 10mm; }';
+      document.head.appendChild(folhaDeitada);
+    }
     window.print();
+    folhaDeitada?.remove();
   }
 }

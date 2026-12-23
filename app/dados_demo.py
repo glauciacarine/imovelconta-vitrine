@@ -22,16 +22,18 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from app import models  # noqa: F401 (registra as tabelas)
-from app.config import DATABASE_URL, PASTA_CONTAS
+from app.config import DATABASE_URL, PASTA_COMPROVANTES, PASTA_CONTAS
 from app.database import Base, SessionLocal, atualizar_banco, engine
 from app.models import (
     AluguelHistorico,
     Apartamento,
     Aviso,
+    ChavePix,
     Cobranca,
     Comodo,
     Conta,
     ItemEmprestado,
+    PagamentoInformado,
     PedidoSenha,
     Predio,
     RedeWifi,
@@ -63,14 +65,15 @@ def _ultimo_dia(ref: str) -> date:
 
 # ---------- PDF fictício ----------
 
-def _pdf(titulo: str, linhas: list[str]) -> str:
+def _pdf(titulo: str, linhas: list[str], pasta: Path | None = None) -> str:
     """Gera um PDF simples, marcado como EXEMPLO FICTÍCIO, e devolve o nome do arquivo."""
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
 
-    PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
+    pasta = pasta or PASTA_CONTAS
+    pasta.mkdir(parents=True, exist_ok=True)
     nome = f"demo-{titulo.lower().replace(' ', '-')}.pdf"
-    c = canvas.Canvas(str(PASTA_CONTAS / nome), pagesize=A4)
+    c = canvas.Canvas(str(pasta / nome), pagesize=A4)
     largura, altura = A4
     c.setFont("Helvetica-Bold", 16)
     c.drawString(60, altura - 80, titulo)
@@ -163,6 +166,17 @@ def criar(db) -> None:
     for pos, (nome, area) in enumerate([("Cozinha", 8.175), ("Sala", 17.375), ("Quarto 1", 11.72),
                                         ("Banheiro", 3.28), ("Área de Serviço", 3.27), ("Sacada", 3.165)]):
         a101.comodos.append(Comodo(nome=nome, area_m2=area, posicao=pos))
+    # Medidas dos outros apartamentos com gente: aparecem como características no painel
+    for numero, area, comodos in [
+        ("102", 38.4, [("Quarto", 10.2), ("Banheiro", 3.1), ("Sala e cozinha", 19.6), ("Área de serviço", 2.9)]),
+        ("104", 52.75, [("Quarto 1", 11.0), ("Quarto 2", 9.4), ("Banheiro", 3.4), ("Sala", 15.2), ("Cozinha", 8.6)]),
+        ("201", 41.3, [("Quarto", 11.5), ("Banheiro", 3.2), ("Sala/cozinha", 21.1), ("Sacada", 3.0)]),
+        ("202", 41.3, [("Quarto", 11.5), ("Banheiro", 3.2), ("Sala/cozinha", 21.1), ("Sacada", 3.0)]),
+        ("204", 50.0, [("Quarto 1", 10.8), ("Quarto 2", 9.0), ("Banheiro", 3.3), ("Sala", 14.9), ("Cozinha", 8.2)]),
+    ]:
+        aptos[numero].area_total_m2 = area
+        for pos, (nome, m2) in enumerate(comodos):
+            aptos[numero].comodos.append(Comodo(nome=nome, area_m2=m2, posicao=pos))
     for apto in aptos.values():
         sincronizar_aluguel_atual(apto)
 
@@ -205,6 +219,10 @@ def criar(db) -> None:
                  texto="Na próxima segunda-feira, das 8h às 12h, a água será desligada para a limpeza da caixa."))
     db.add(Aviso(titulo="Coleta seletiva", visivel=True, criado_em=hoje, posicao=1,
                  texto="O lixo reciclável é recolhido às quintas-feiras. Deixe separado na lixeira azul."))
+    # Chaves Pix (Cobranças → Pix): fictícias
+    db.add(ChavePix(cobranca="mes", tipo="email", chave="aluguel@exemplo.com", nome="Residencial Exemplo"))
+    db.add(ChavePix(cobranca="internet", tipo="aleatoria", chave="00000000-0000-4000-8000-000000000000",
+                    nome="Residencial Exemplo"))
     for numero, nome, tipo, qtd, descricao in ITENS:
         db.add(ItemEmprestado(apartamento_id=aptos[numero].id, nome=nome, tipo=tipo, quantidade=qtd,
                               descricao=descricao, data_entrega=_dia(_mes(atual, -14), 2)))
@@ -235,7 +253,7 @@ def criar(db) -> None:
         for apto, parte_taxa, parte_consumo in divisao:
             conta.cobrancas.append(Cobranca(
                 apartamento_id=apto.id, valor_centavos=parte_taxa + parte_consumo, taxa_centavos=parte_taxa,
-                qtd_moradores=apto.qtd_moradores, morador_nome=nome_dos_moradores(db, apto.id)))
+                qtd_moradores=apto.qtd_moradores, morador_nome=nome_dos_moradores(db, apto.id, ref)))
         db.add(conta)
     db.commit()
 
@@ -271,6 +289,16 @@ def criar(db) -> None:
                          situacao_conferida_em=datetime.now()))
     db.commit()
 
+    # Pagamentos informados pelos(as) moradores(as), aguardando a confirmação (Pendências)
+    comprovante = _pdf("Comprovante Pix 204", [
+        "Banco fictício", "Pix para: Residencial Exemplo", f"Referência: {meses[2]}", "Valor: conforme a cobrança",
+    ], pasta=PASTA_COMPROVANTES)
+    db.add(PagamentoInformado(usuario_id=pessoas["gustavo"].id, apartamento_id=aptos["204"].id, referencia=meses[2],
+                              tipo="internet", arquivo=comprovante, nome_original="comprovante.pdf"))
+    db.add(PagamentoInformado(usuario_id=pessoas["fernanda"].id, apartamento_id=aptos["202"].id,
+                              referencia=meses[2], tipo="mes"))
+    db.commit()
+
     # Acerto de saída: Fernanda (de saída, ainda vê) e Helena (antiga, acesso encerrado)
     from app.api.acerto import salvar_acerto
 
@@ -296,6 +324,7 @@ def main() -> None:
             sys.exit(f"O banco {banco} já existe. Use --apagar para recriar (os dados dele serão perdidos).")
         banco.unlink()
         shutil.rmtree(PASTA_CONTAS, ignore_errors=True)
+        shutil.rmtree(PASTA_COMPROVANTES, ignore_errors=True)
 
     Base.metadata.create_all(bind=engine)
     atualizar_banco()

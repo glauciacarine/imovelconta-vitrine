@@ -28,14 +28,14 @@ def test_exemplo_combinado():
     assert [l["valor_centavos"] for l in r["devolver"]] == [30000, 1667, 1000]
     assert r["total_cobrar_centavos"] == 85200
     assert r["total_devolver_centavos"] == 32667
-    assert r["saldo_centavos"] == 52500  # R$ 525,33 -> R$ 525 (real mais próximo)
+    assert r["saldo_centavos"] == 52533  # R$ 525,33, exato
     assert r["avisos"] == []
 
 
-def test_saldo_negativo_a_pessoa_recebe_sem_centavos():
+def test_saldo_negativo_a_pessoa_recebe_o_valor_exato():
     r = _exemplo(itens=[("Desconto combinado", 100000, True)])
     assert r["diferenca_centavos"] == 15200 - 132667
-    assert r["saldo_centavos"] == -117500  # recebe R$ 1.175 (R$ 1.174,67 arredondado)
+    assert r["saldo_centavos"] == -117467  # recebe R$ 1.174,67, exato
 
 
 def test_saida_no_ultimo_dia_nao_devolve_aluguel():
@@ -121,9 +121,9 @@ def test_salvar_e_a_pessoa_ve_no_painel_so_se_marcado(db):
         ],
     )
     a = salvar_acerto(u.id, dados, db)
-    assert a["salvo"] and a["saldo"] == 525 and a["total_cobrar"] == 852 and a["total_devolver"] == 326.67
+    assert a["salvo"] and a["saldo"] == 525.33 and a["total_cobrar"] == 852 and a["total_devolver"] == 326.67
     assert len(a["itens"]) == 3 and a["visivel_morador"]
-    assert montar_painel(db, u)["acerto"]["saldo"] == 525
+    assert montar_painel(db, u)["acerto"]["saldo"] == 525.33
     # Sem marcar "mostrar para o(a) morador(a)": continua salvo, mas só a administração vê
     a = salvar_acerto(u.id, dados.model_copy(update={"visivel_morador": False}), db)
     assert a["salvo"] and not a["visivel_morador"]
@@ -151,22 +151,22 @@ def test_mes_de_31_e_fevereiro_contam_como_30():
     assert r["devolver"][0]["valor_centavos"] == 125000 - 41667
 
 
-def test_exemplo_completo_com_arredondamento_do_saldo():
-    """Saída em 10/12, aluguel 950, condomínio 60, IPTU 30 (valores fictícios)."""
+def test_exemplo_da_folha_fecha_em_1260_75():
+    """A folha da administradora: saída em 10/12, aluguel 1.250, condomínio 70, IPTU 50."""
     r = calcular_acerto(
-        date(2026, 12, 10), aluguel=95000, iptu=3000, condominio=6000, agua=4000,
-        leitura_saida=12100, leitura_ultima_conta=12000, kwh_ultima_conta=200, valor_ultima_conta=18150,
-        itens=[("Limpeza", 15000, False), ("Material da pintura", 60000, False), ("Serviço da pintura", 70000, False)],
+        date(2026, 12, 10), aluguel=125000, iptu=5000, condominio=7000, agua=4300,
+        leitura_saida=19599, leitura_ultima_conta=19494, kwh_ultima_conta=194, valor_ultima_conta=24218,
+        itens=[("Limpeza", 20000, False), ("Material da pintura", 90000, False), ("Serviço da pintura", 90000, False)],
     )
     luz = next(l for l in r["cobrar"] if l["descricao"].startswith("Luz"))
-    assert luz["valor_centavos"] == 9075  # 100 kWh × 181,50 ÷ 200
-    assert r["total_devolver_centavos"] == 69333  # (950 + 60 + 30) − 346,67 dos 10 dias
-    assert r["saldo_centavos"] == 88700  # R$ 887,42 -> R$ 887
+    assert luz["valor_centavos"] == 13108  # 105 kWh × 242,18 ÷ 194
+    assert r["total_devolver_centavos"] == 91333  # 1.370 − 456,67
+    assert r["saldo_centavos"] == 126075  # R$ 1.260,75, exato (a folha arredondava para R$ 1.261)
 
 
 def test_leitura_da_saida_digitada_no_acerto_vai_para_o_cadastro(db):
     u = _pessoa(db)
-    salvar_acerto(u.id, esquemas.AcertoEntrada(leitura_saida="12.100", leitura_ultima_conta="12000",
-                                               kwh_ultima_conta="200", valor_ultima_conta="180,00"), db)
+    salvar_acerto(u.id, esquemas.AcertoEntrada(leitura_saida="19.599", leitura_ultima_conta="19494",
+                                               kwh_ultima_conta="194", valor_ultima_conta="242,18"), db)
     db.refresh(u)
-    assert u.leitura_luz_saida == 12100
+    assert u.leitura_luz_saida == 19599

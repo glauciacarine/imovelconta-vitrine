@@ -81,7 +81,6 @@ import { Acerto } from '../core/modelos';
         <span>Sem saldo: nada a pagar nem a receber.</span>
       }
     </div>
-    <p class="dica">Saldo arredondado para o real mais próximo (diferença exata: {{ a.diferenca | reais }}).</p>
 
     @if (a.observacao) {
       <p class="acerto-observacao">{{ a.observacao }}</p>

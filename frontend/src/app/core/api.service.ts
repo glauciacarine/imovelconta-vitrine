@@ -6,6 +6,7 @@ import {
   Administradora,
   AdministradoraCriada,
   AdministradoraEntrada,
+  AguaPendente,
   Apartamento,
   ApartamentoDetalhe,
   ApartamentoEntrada,
@@ -28,6 +29,9 @@ import {
   RedeWifi,
   RedeWifiEntrada,
   PedidoDeSenha,
+  ChavePix,
+  ChavePixEntrada,
+  PagamentoInformado,
   Predio,
   PredioEntrada,
   SenhaProvisoria,
@@ -55,6 +59,11 @@ export class ApiService {
   }
 
   // ---------- Histórico de contas (administração) ----------
+
+  /** Histórico do(a) morador(a) em Word: Data | Referência | Aluguel | Água | Cond | IPTU | Internet | Total. */
+  enderecoHistoricoWord(usuarioId: number): string {
+    return `/api/admin/historico-contas/morador/${usuarioId}/word`;
+  }
 
   /** Todas as contas, com filtros opcionais: mês ("AAAA-MM"), apartamento e morador(a). */
   historicoDeContas(filtros: {
@@ -255,6 +264,25 @@ export class ApiService {
     return this.http.post<LeituraAgua>(`${this.contas}/agua/ler`, form);
   }
 
+  /** Contas de água que a automação baixou e estão esperando a aprovação. */
+  listarAguaPendente(): Observable<AguaPendente[]> {
+    return this.http.get<AguaPendente[]>(`${this.contas}/agua/pendentes`);
+  }
+
+  /** Aprova: a água vira conta e entra nas cobranças do mês. */
+  aprovarAgua(id: number): Observable<Conta> {
+    return this.http.post<Conta>(`${this.contas}/agua/pendentes/${id}/aprovar`, {});
+  }
+
+  /** Descarta: apaga a conta pendente e o PDF dela. */
+  descartarAgua(id: number): Observable<unknown> {
+    return this.http.delete(`${this.contas}/agua/pendentes/${id}`);
+  }
+
+  enderecoDoPdfPendente(id: number): string {
+    return `${this.contas}/agua/pendentes/${id}/pdf`;
+  }
+
   /** Envia uma conta de luz; o sistema descobre o apartamento pelo número da instalação. */
   luzAutomatica(referencia: string, vencimento: string, arquivo: File): Observable<LuzAutomatica> {
     const form = new FormData();
@@ -269,13 +297,65 @@ export class ApiService {
     return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes`, { referencia, vencimento });
   }
 
-  /** Cobrança única do mês (aluguel, água, condomínio e IPTU): marca tudo de uma vez. */
-  marcarMesPago(referencia: string, apartamentoId: number, paga: boolean): Observable<Conta[]> {
-    return this.http.post<Conta[]>(`${this.contas}/mes/paga`, { referencia, apartamento_id: apartamentoId, paga });
+  // ---------- Chaves Pix ----------
+  listarPix(): Observable<ChavePix[]> {
+    return this.http.get<ChavePix[]>('/api/admin/pix');
   }
 
-  marcarCobranca(cobrancaId: number, paga: boolean): Observable<Conta> {
-    return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga });
+  criarPix(dados: ChavePixEntrada): Observable<ChavePix> {
+    return this.http.post<ChavePix>('/api/admin/pix', dados);
+  }
+
+  atualizarPix(id: number, dados: ChavePixEntrada): Observable<ChavePix> {
+    return this.http.put<ChavePix>(`/api/admin/pix/${id}`, dados);
+  }
+
+  excluirPix(id: number): Observable<unknown> {
+    return this.http.delete(`/api/admin/pix/${id}`);
+  }
+
+  /** Morador(a): avisa que pagou; o comprovante (PDF ou foto) é opcional. */
+  informarPagamento(apartamentoId: number, referencia: string, tipo: 'mes' | 'internet', comprovante: File | null): Observable<PagamentoInformado> {
+    const dados = new FormData();
+    dados.append('apartamento_id', String(apartamentoId));
+    dados.append('referencia', referencia);
+    dados.append('tipo', tipo);
+    if (comprovante) dados.append('comprovante', comprovante);
+    return this.http.post<PagamentoInformado>('/api/painel/pagamento-informado', dados);
+  }
+
+  /** Administração: pagamentos avisados esperando confirmação. */
+  pagamentosInformados(): Observable<PagamentoInformado[]> {
+    return this.http.get<PagamentoInformado[]>('/api/admin/pagamentos-informados');
+  }
+
+  confirmarPagamentoInformado(id: number, pagaEm: string | null = null): Observable<PagamentoInformado> {
+    return this.http.post<PagamentoInformado>(`/api/admin/pagamentos-informados/${id}/confirmar`, { paga_em: pagaEm });
+  }
+
+  recusarPagamentoInformado(id: number): Observable<PagamentoInformado> {
+    return this.http.post<PagamentoInformado>(`/api/admin/pagamentos-informados/${id}/recusar`, {});
+  }
+
+  enderecoComprovante(id: number): string {
+    return `/api/admin/pagamentos-informados/${id}/comprovante`;
+  }
+
+  /** Gera de novo as cobranças de um mês que já existem, atualizando valores e nomes. */
+  refazerCobrancasDoMes(referencia: string, vencimento: string): Observable<GerarMesResultado> {
+    return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes/refazer`, { referencia, vencimento });
+  }
+
+  /** Cobrança única do mês (aluguel, água, condomínio e IPTU): marca tudo de uma vez. */
+  /** pagaEm: o dia em que foi pago ("AAAA-MM-DD"), opcional. */
+  marcarMesPago(referencia: string, apartamentoId: number, paga: boolean, pagaEm: string | null = null): Observable<Conta[]> {
+    return this.http.post<Conta[]>(`${this.contas}/mes/paga`, {
+      referencia, apartamento_id: apartamentoId, paga, paga_em: paga ? pagaEm : null,
+    });
+  }
+
+  marcarCobranca(cobrancaId: number, paga: boolean, pagaEm: string | null = null): Observable<Conta> {
+    return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga, paga_em: paga ? pagaEm : null });
   }
 
   excluirConta(id: number): Observable<unknown> {

@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { firstValueFrom } from 'rxjs';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { PagarComData } from '../../../compartilhado/pagar-com-data';
 import { ApiService } from '../../../core/api.service';
 import { Dialogo } from '../../../core/dialogo.service';
-import { faltaPagar, mesAnterior, mesDeHoje, motivoForaDaSoma, semCentavos, vencimentoDoMes } from '../../../core/cobranca';
+import { faltaPagar, mesAnterior, mesDeHoje, motivoForaDaSoma, valorExato, vencimentoDoMes } from '../../../core/cobranca';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
-import { Apartamento, Cobranca, Conta, LeituraAgua, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
+import { AguaPendente, Apartamento, Cobranca, Conta, LeituraAgua, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
 import { ordenarLista } from '../../../core/ordenacao';
 
 /** Colunas da cobrança única do mês, na ordem da planilha de controle. */
@@ -29,7 +30,7 @@ interface LinhaResumo {
   pessoas: number | null;
   valores: Partial<Record<ColunaMes, number>>;
   somaMes: number; // aluguel + água + condomínio + IPTU, com centavos
-  totalMes: number; // a cobrança única: a soma sem os centavos (arredondada para baixo)
+  totalMes: number; // a cobrança única: a soma exata, com os centavos
   pagoMes: number;
   abertoMes: number; // quanto da cobrança do mês falta pagar
   pagoEm: string | null; // quando a cobrança do mês foi paga
@@ -45,7 +46,7 @@ interface GrupoLancado {
   referencia: string;
   tipo: 'mes' | 'internet' | 'luz';
   titulo: string;
-  total: number; // sem os centavos
+  total: number; // exato, com os centavos
   vencimento: string | null;
   contas: Conta[];
 }
@@ -61,6 +62,15 @@ function ordenarContas(lista: Conta[]): Conta[] {
   return lista.sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id);
 }
 
+const NOMES_DOS_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+  'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** "2026-12" → "dezembro/2026" */
+function mesPorExtenso(referencia: string): string {
+  const [ano, mes] = referencia.split('-');
+  return `${NOMES_DOS_MESES[Number(mes) - 1]}/${ano}`;
+}
+
 function somar(a: number, b: number): number {
   return Math.round(a * 100 + b * 100) / 100;
 }
@@ -68,7 +78,7 @@ function somar(a: number, b: number): number {
 @Component({
   selector: 'app-contas',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe],
+  imports: [ReactiveFormsModule, DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe, PagarComData],
   templateUrl: './contas.html',
 })
 export class Contas implements OnInit {
@@ -85,9 +95,61 @@ export class Contas implements OnInit {
 
   ngOnInit(): void {
     this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
+    this.carregarAguaPendente();
     this.api.listarContas().subscribe({
       next: (lista) => this.contas.set(lista),
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
+
+  // ---------- Água aguardando aprovação (enviada pela automação) ----------
+
+  protected readonly aguaPendente = signal<AguaPendente[]>([]);
+  protected readonly decidindoAgua = signal<number | null>(null); // id em aprovação/descarte
+
+  private carregarAguaPendente(): void {
+    this.api.listarAguaPendente().subscribe({
+      next: (lista) => this.aguaPendente.set(lista),
+      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
+
+  async aprovarAgua(pendente: AguaPendente): Promise<void> {
+    const pergunta =
+      `Aprovar a conta de água de ${pendente.leitura.referencia_fatura ? 'fatura ' + mesPorExtenso(pendente.leitura.referencia_fatura) + ', ' : ''}` +
+      `na cobrança de ${mesPorExtenso(pendente.referencia)}? Ela entra nas cobranças dos apartamentos com a divisão mostrada.`;
+    if (!(await this.dialogo.confirmar(pergunta, { botao: 'Aprovar' }))) return;
+    this.decidindoAgua.set(pendente.id);
+    this.api.aprovarAgua(pendente.id).subscribe({
+      next: (conta) => {
+        this.incluirContas([conta]);
+        this.aguaPendente.update((lista) => lista.filter((p) => p.id !== pendente.id));
+        this.mesResumo.set(conta.referencia); // a coluna Água aparece preenchida no resumo
+        this.decidindoAgua.set(null);
+        this.dialogo.sucesso(`Água aprovada na cobrança de ${mesPorExtenso(conta.referencia)}`);
+      },
+      error: (erro) => {
+        this.decidindoAgua.set(null);
+        this.dialogo.erro(mensagemDeErro(erro));
+      },
+    });
+  }
+
+  async descartarAgua(pendente: AguaPendente): Promise<void> {
+    const pergunta = `Descartar a conta de água da cobrança de ${mesPorExtenso(pendente.referencia)}? ` +
+      'O PDF é apagado e nada entra nas cobranças.';
+    if (!(await this.dialogo.confirmar(pergunta, { botao: 'Descartar' }))) return;
+    this.decidindoAgua.set(pendente.id);
+    this.api.descartarAgua(pendente.id).subscribe({
+      next: () => {
+        this.aguaPendente.update((lista) => lista.filter((p) => p.id !== pendente.id));
+        this.decidindoAgua.set(null);
+        this.dialogo.sucesso('Conta de água descartada');
+      },
+      error: (erro) => {
+        this.decidindoAgua.set(null);
+        this.dialogo.erro(mensagemDeErro(erro));
+      },
     });
   }
 
@@ -152,13 +214,13 @@ export class Contas implements OnInit {
     }
 
     for (const linha of linhas.values()) {
-      linha.totalMes = semCentavos(linha.somaMes);
+      linha.totalMes = valorExato(linha.somaMes);
       // nenhuma parte aparece com centavos: a água fica com o que sobra (900 + 80 = 980)
       let outras = 0;
       for (const coluna of COLUNAS_MES) {
         const valor = linha.valores[coluna];
         if (coluna === 'agua' || valor === undefined) continue;
-        linha.valores[coluna] = semCentavos(valor);
+        linha.valores[coluna] = valorExato(valor);
         outras = somar(outras, linha.valores[coluna]!);
       }
       if (linha.valores.agua !== undefined) linha.valores.agua = Math.max(0, somar(linha.totalMes, -outras));
@@ -167,7 +229,7 @@ export class Contas implements OnInit {
       linha.vazio = linha.motivoFora !== null;
     }
     const ordenadas = ordenarLista([...linhas.values()], (l) => l.numero, 'asc');
-    // As somas ficam sem os centavos e sem as linhas fora da soma (vazio, uso próprio, condomínio)
+    // As somas ficam exatas e sem as linhas fora da soma (vazio, família, condomínio)
     const cobradas = ordenadas.filter((l) => !l.vazio);
     const totais: Partial<Record<ColunaMes, number>> = {};
     for (const linha of cobradas) {
@@ -177,9 +239,9 @@ export class Contas implements OnInit {
       }
     }
     for (const coluna of COLUNAS_MES) {
-      if (totais[coluna] !== undefined) totais[coluna] = semCentavos(totais[coluna]!);
+      if (totais[coluna] !== undefined) totais[coluna] = valorExato(totais[coluna]!);
     }
-    const soma = (valor: (l: LinhaResumo) => number) => semCentavos(cobradas.reduce((s, l) => somar(s, valor(l)), 0));
+    const soma = (valor: (l: LinhaResumo) => number) => valorExato(cobradas.reduce((s, l) => somar(s, valor(l)), 0));
     return {
       linhas: ordenadas,
       totais,
@@ -222,10 +284,10 @@ export class Contas implements OnInit {
   }
 
   /** Um clique marca (ou desmarca) aluguel, água, condomínio e IPTU juntos. */
-  async marcarMes(linha: LinhaResumo): Promise<void> {
+  async marcarMes(linha: LinhaResumo, data: string | null = null): Promise<void> {
     const pagar = linha.abertoMes > 0;
     if (!pagar && !(await this.dialogo.confirmar(`Desfazer o pagamento da cobrança do mês do apartamento ${linha.numero}?`))) return;
-    this.api.marcarMesPago(this.mesResumo(), linha.apartamentoId, pagar).subscribe({
+    this.api.marcarMesPago(this.mesResumo(), linha.apartamentoId, pagar, data).subscribe({
       next: (atualizadas) => {
         this.incluirContas(atualizadas);
         this.dialogo.sucesso(pagar ? `Apto ${linha.numero}: cobrança do mês paga` : `Apto ${linha.numero}: pagamento desfeito`);
@@ -235,8 +297,8 @@ export class Contas implements OnInit {
   }
 
   /** A internet tem o próprio pagamento. */
-  marcarInternet(cobranca: Cobranca): void {
-    this.api.marcarCobranca(cobranca.id, !cobranca.paga).subscribe({
+  marcarInternet(cobranca: Cobranca, data: string | null = null): void {
+    this.api.marcarCobranca(cobranca.id, !cobranca.paga, data).subscribe({
       next: (atualizada) => {
         this.incluirContas([atualizada]);
         this.dialogo.sucesso(`Apto ${cobranca.apartamento_numero}: internet ${cobranca.paga ? 'em aberto de novo' : 'paga'}`);
@@ -285,6 +347,41 @@ export class Contas implements OnInit {
       },
     });
   }
+
+  /** Gera de novo as cobranças do mês escolhido, atualizando as que já existem. */
+  async refazerMes(): Promise<void> {
+    if (this.formMes.invalid) {
+      this.formMes.markAllAsTouched();
+      return;
+    }
+    const { referencia, vencimento } = this.formMes.getRawValue();
+    const pergunta = `Gerar de novo as cobranças de ${referencia.split('-').reverse().join('/')}? ` +
+      'Os valores e os nomes são conferidos com o cadastro de hoje e atualizados. O que já foi pago continua pago.';
+    if (!(await this.dialogo.confirmar(pergunta, { botao: 'Gerar de novo' }))) return;
+    this.erroGerar.set(null);
+    this.resultadoGerar.set(null);
+    this.gerando.set(true);
+    this.api.refazerCobrancasDoMes(referencia, vencimento).subscribe({
+      next: ({ mensagem }) => {
+        // recarrega tudo: algumas cobranças podem ter saído
+        this.api.listarContas().subscribe((lista) => this.contas.set(lista));
+        this.mesResumo.set(referencia);
+        this.resultadoGerar.set(mensagem);
+        this.gerando.set(false);
+      },
+      error: (erro) => {
+        this.erroGerar.set(mensagemDeErro(erro));
+        this.gerando.set(false);
+      },
+    });
+  }
+
+  /** Última coluna do resumo: a cobrança do mês + a internet. */
+  protected totalComInternet(linha: LinhaResumo): number {
+    return valorExato(linha.totalMes + (linha.internet?.valor ?? 0));
+  }
+
+  protected readonly totalGeral = computed(() => valorExato(this.resumo().totalMes + this.resumo().internet));
 
   // ---------- Conta de água: uma só, do prédio, dividida entre os apartamentos ----------
 
@@ -513,8 +610,8 @@ export class Contas implements OnInit {
       if (tipo === 'internet') grupo.total = somar(grupo.total, conta.valor_total);
       if (tipo !== 'luz' && conta.tipo !== 'agua' && conta.vencimento) grupo.vencimento = conta.vencimento;
     }
-    // Aluguel + taxas: a soma das cobranças de cada apartamento que paga (sem os centavos),
-    // sem o apartamento de uso próprio, o condomínio e os vazios
+    // Aluguel + taxas: a soma das cobranças de cada apartamento que paga (exata),
+    // sem o apartamento da família, o condomínio e os vazios
     for (const grupo of grupos.values()) {
       if (grupo.tipo !== 'mes') continue;
       const porApto = new Map<number, { soma: number; aluguel: boolean; morador: boolean; pessoas: number | null }>();
@@ -530,13 +627,13 @@ export class Contas implements OnInit {
       }
       grupo.total = [...porApto.values()]
         .filter((a) => !motivoForaDaSoma(a.pessoas, a.aluguel, a.morador))
-        .reduce((s, a) => s + semCentavos(a.soma), 0);
+        .reduce((s, a) => s + valorExato(a.soma), 0);
     }
     const ordemTipo = { mes: 0, internet: 1, luz: 2 };
     return [...grupos.values()]
       .map((g) => ({
         ...g,
-        total: semCentavos(g.total),
+        total: valorExato(g.total),
         contas: ordenarLista(g.contas, (c) => `${c.apartamento_numero ?? ''}|${c.tipo}`, 'asc'),
       }))
       .sort((a, b) => b.referencia.localeCompare(a.referencia) || ordemTipo[a.tipo] - ordemTipo[b.tipo]);

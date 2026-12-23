@@ -20,6 +20,43 @@
       <p><a routerLink="/admin/contas" class="botao botao--pequeno botao--contorno">Ir para Contas do mês</a></p>
     }
 
+    @if (informados().length) {
+      <h3 class="pendencias__titulo">Pagamentos informados</h3>
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes tabela-compacta">
+          <thead>
+            <tr><th>Conta</th><th>Apto</th><th>Morador(a)</th><th>Em aberto</th><th>Informado em</th><th>Comprovante</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (item of informados(); track item.id) {
+              <tr>
+                <td data-rotulo="Conta">{{ item.tipo === 'internet' ? 'Internet' : 'Cobrança' }} de {{ item.referencia | mesBr }}</td>
+                <td data-rotulo="Apto"><strong>{{ item.apartamento_numero }}</strong></td>
+                <td data-rotulo="Morador(a)">{{ item.morador_nome }}</td>
+                <td data-rotulo="Em aberto">{{ item.em_aberto | reais }}</td>
+                <td data-rotulo="Informado em">{{ item.criado_em | dataBr }}</td>
+                <td data-rotulo="Comprovante">
+                  @if (item.tem_comprovante) {
+                    <a [href]="api.enderecoComprovante(item.id)" target="_blank" rel="noopener">Ver comprovante</a>
+                  } @else {
+                    <span class="dica">Sem comprovante</span>
+                  }
+                </td>
+                <td>
+                  <div class="pagamento">
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="confirmarInformado(item)">Confirmar</button>
+                    <app-pagar-com-data [rotulo]="'Confirmar o pagamento do apto ' + item.apartamento_numero + ' escolhendo a data'"
+                                        (data)="confirmarInformado(item, $event)" />
+                    <button type="button" class="botao botao--pequeno botao--perigo" (click)="recusarInformado(item)">Recusar</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
     @if (reajustes().length) {
       <h3 class="pendencias__titulo">Reajuste de aluguel</h3>
       <ul class="pendencias__tarefas pendencias__reajustes">
@@ -79,7 +116,11 @@
                   }
                 </td>
                 <td>
-                  <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarMes(item)">Marcar paga</button>
+                  <div class="pagamento">
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarMes(item)">Marcar paga</button>
+                    <app-pagar-com-data [rotulo]="'Marcar paga a cobrança do apto ' + item.apartamento + ' escolhendo a data'"
+                                        (data)="marcarMes(item, $event)" />
+                  </div>
                 </td>
               </tr>
             }
@@ -145,7 +186,11 @@
                   }
                 </td>
                 <td>
-                  <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarInternet(item)">Marcar paga</button>
+                  <div class="pagamento">
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarInternet(item)">Marcar paga</button>
+                    <app-pagar-com-data [rotulo]="'Marcar paga a internet do apto ' + item.cobranca.apartamento_numero + ' escolhendo a data'"
+                                        (data)="marcarInternet(item, $event)" />
+                  </div>
                 </td>
               </tr>
             }

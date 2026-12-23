@@ -39,6 +39,9 @@
       @if (algumFiltro()) {
         <button type="button" class="botao botao--pequeno botao--contorno" (click)="limpar()">Limpar filtros</button>
       }
+      @if (filtroMorador(); as pessoa) {
+        <a class="botao botao--pequeno" [href]="api.enderecoHistoricoWord(pessoa)">Baixar histórico em Word</a>
+      }
     </div>
   </div>
 </section>
@@ -108,6 +111,9 @@
                        title="Baixar PDF" [attr.aria-label]="'Baixar o PDF: ' + nomes[linha.tipo] + ' de ' + (linha.referencia | mesBr)">
                       <app-icone nome="baixar" />
                     </a>
+                  }
+                  @if (linha.comprovante_id) {
+                    <a [href]="api.enderecoComprovante(linha.comprovante_id)" target="_blank" rel="noopener">Comprovante</a>
                   }
                 </div>
                 @if (linha.tipo === 'agua') {

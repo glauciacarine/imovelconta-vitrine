@@ -602,7 +602,7 @@ def calcular_acerto(
     - Luz (regra de 3): (leitura na saída − leitura da última conta) × valor ÷ kWh da última conta.
     - A devolver: aluguel, condomínio e IPTU (pagos adiantado) menos a parte dos dias morados.
     - itens: (descrição, valor, devolver). devolver=False soma em "a cobrar".
-    - Saldo sem centavos, arredondado para o real mais próximo (0,50 ou mais sobe).
+    - Saldo exato, com os centavos (a cobrar − a devolver), sem arredondar.
       Positivo = a pessoa paga; negativo = a pessoa recebe.
     """
     dias_mes = DIAS_DO_MES_NO_ACERTO
@@ -658,8 +658,7 @@ def calcular_acerto(
     total_cobrar = sum(l["valor_centavos"] for l in cobrar)
     total_devolver = sum(l["valor_centavos"] for l in devolver)
     diferenca = total_cobrar - total_devolver
-    reais_inteiros = int((Decimal(abs(diferenca)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    saldo = reais_inteiros * 100 * (1 if diferenca >= 0 else -1)
+    saldo = diferenca  # exato, com os centavos
     return {
         "dias_mes": dias_mes,
         "dias_morados": morados,

@@ -440,6 +440,10 @@ class ImovelConta:
         """O site lê o PDF da CORSAN e calcula a divisão. Não grava nada."""
         return self._enviar_pdf("/api/admin/contas/agua/ler", {}, arquivo)
 
+    def agua_para_aprovar(self, arquivo: Path) -> dict:
+        """Manda o PDF da água para o ImovelConta, que deixa aguardando a aprovação na tela Contas do mês."""
+        return self._enviar_pdf("/api/admin/contas/agua/pendente", {}, arquivo)
+
     def lancar_agua(self, arquivo: Path, referencia: str, valor: str, taxa: str, vencimento: str) -> dict:
         """Lança a conta de água (como o botão "Lançar" da tela Contas do mês)."""
         campos = {"tipo": "agua", "referencia": referencia, "valor": valor, "taxa_servico": taxa,
@@ -449,6 +453,10 @@ class ImovelConta:
     def anexar_pdf_agua(self, arquivo: Path, referencia: str) -> dict:
         """Anexa o PDF da CORSAN à conta de água já lançada sem ele (não mexe em valores)."""
         return self._enviar_pdf("/api/admin/contas/agua/anexar-pdf", {"referencia": referencia}, arquivo)
+
+    def apartamentos(self) -> list[dict]:
+        """Os apartamentos cadastrados (número, UC atual e UC anterior, ativo...)."""
+        return self._pedir("/api/admin/apartamentos", None)
 
     def ucs_anteriores(self) -> dict[str, list[str]]:
         """{UC atual: [UC anterior]} dos apartamentos que têm a UC anterior no cadastro."""

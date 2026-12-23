@@ -27,6 +27,19 @@ def get_db():
 
 def atualizar_banco():
     """Acrescenta colunas novas em bancos criados antes delas existirem."""
+    # Chaves Pix que chegaram a ser cadastradas no Prédio passam para a lista de chaves
+    # (sem tipo e sem nome: a administração completa em Cobranças → Pix)
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("predio")}
+    if "pix_mes" in colunas:
+        with engine.begin() as conexao:
+            if not conexao.execute(text("SELECT COUNT(*) FROM chaves_pix")).scalar():
+                linha = conexao.execute(text("SELECT pix_mes, pix_internet FROM predio WHERE id = 1")).first()
+                for cobranca, chave in zip(("mes", "internet"), linha or ()):
+                    if chave:
+                        conexao.execute(text(
+                            "INSERT INTO chaves_pix (cobranca, tipo, chave, nome) VALUES (:c, '', :k, '')"
+                        ), {"c": cobranca, "k": chave})
+
     colunas = {coluna["name"] for coluna in inspect(engine).get_columns("usuarios")}
 
     if "login" not in colunas:

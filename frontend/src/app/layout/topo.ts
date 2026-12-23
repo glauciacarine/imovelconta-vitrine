@@ -11,7 +11,7 @@ type Grupo = 'cobrancas' | 'apartamentos' | 'cadastros';
 
 /** Páginas de cada grupo do menu do administrador. */
 const PAGINAS: Record<Grupo, string[]> = {
-  cobrancas: ['/admin/contas', '/admin/historico'],
+  cobrancas: ['/admin/contas', '/admin/historico', '/admin/pix'],
   apartamentos: ['/admin/apartamentos', '/admin/apartamentos-valores', '/admin/apartamentos-medidas',
     '/admin/apartamentos-itens'],
   cadastros: ['/admin/moradores', '/admin/moradores-antigos', '/admin/wifi', '/admin/predio', '/admin/administradores'],

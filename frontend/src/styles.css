@@ -481,10 +481,15 @@ textarea { resize: vertical; line-height: 1.5; }
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 4px 12px;
     flex-wrap: wrap;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--cor-borda);
 }
-.aviso-mural__texto { white-space: pre-line; }
+.aviso-mural__topo h2 { margin: 0; }
+.aviso-mural__texto { white-space: pre-line; line-height: 1.6; max-width: 75ch; }
+.aviso-mural + .aviso-mural { margin-top: -8px; } /* cartões um pouco mais próximos entre si */
 
 .aviso-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
 .aviso-admin:first-child { padding-top: 0; }
@@ -1166,3 +1171,43 @@ tr.linha-editando td { background: var(--cor-primaria-clara); }
 /* Botão com cara de link (ex.: "Usar a sugestão" no acerto de saída) */
 .link-botao { background: none; border: 0; padding: 0; color: var(--cor-primaria); text-decoration: underline; cursor: pointer; font: inherit; }
 .link-botao:hover { color: var(--cor-texto); }
+
+/* Conta de água aguardando aprovação (Contas do mês) */
+.cartao--destaque { border: 2px solid var(--cor-primaria); }
+.acoes-agua { flex-wrap: wrap; margin: 12px 0 8px; }
+
+/* Histórico por mês: a impressão é só a tabela, no formato da planilha de controle */
+.impressao-mes { display: none; }
+@media print {
+  .impressao-mes { display: table; width: 100%; border-collapse: collapse; font-size: 9.5pt; color: #000; }
+  .impressao-mes th, .impressao-mes td { border: 1px solid #000 !important; padding: 2px 5px; text-align: center; vertical-align: middle; white-space: nowrap; font-weight: normal; color: #000; text-transform: none; letter-spacing: normal; font-size: 9.5pt; background: #fff; }
+  .impressao-mes__cinza { background: #d9d9d9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Calendário ao lado do "Marcar paga": escolher o dia já marca paga com essa data */
+.pagar-com-data { position: relative; display: inline-flex; }
+.botao--icone { display: inline-flex; align-items: center; justify-content: center; padding: 2px 6px; }
+.botao--icone app-icone, .botao--icone svg { width: 16px; height: 16px; display: block; }
+.pagar-com-data__campo { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
+
+/* Painel: apartamento, endereço e características à esquerda; Wi-Fi à direita, na altura do apartamento */
+.ficha-apartamento__esquerda { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.caracteristicas-apartamento { margin: 0; line-height: 1.6; }
+
+/* Painel: chave Pix ao lado da cobrança do mês e da internet */
+.pix-chave { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; margin-top: 6px; }
+.pix-chave__valor { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Avisar que paguei (painel) e pagamentos informados */
+.etiqueta--informado { background: #e6eef8; color: #1f4f82; white-space: normal; }
+.avisar-pagamento { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 320px; margin-top: 8px; }
+.avisar-pagamento__etiqueta, .avisar-pagamento__abrir { align-self: flex-start; margin-top: 8px; }
+.avisar-pagamento input[type=file] { font-size: 0.85rem; max-width: 100%; }
+.avisar-pagamento__botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Avisos (administração): no celular, os botões de cada aviso descem para a linha de baixo */
+.aviso-admin__topo { flex-wrap: wrap; }
+.aviso-admin__topo .acoes { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .aviso-admin__topo .acoes { width: 100%; justify-content: flex-start; }
+}

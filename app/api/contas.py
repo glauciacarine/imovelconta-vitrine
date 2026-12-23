@@ -3,19 +3,24 @@
 Luz: só o PDF, enviado para o apartamento (a moradora paga direto à companhia).
 Água: PDF e divisão entre os apartamentos. Aluguel, condomínio, IPTU e internet: geradas todo mês.
 """
+import calendar
 import uuid
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
-from app.config import ESPACO_PDFS_MB, PASTA_CONTAS, PDF_MAXIMO_MB, TAMANHO_MAXIMO_PDF
+from app.config import ESPACO_PDFS_MB, PASTA_COMPROVANTES, PASTA_CONTAS, PDF_MAXIMO_MB, TAMANHO_MAXIMO_PDF
 from app.leitura_pdf import encontrar_apartamentos, ucs_do_apartamento, encontrar_vencimento, extrair_texto, ler_conta_de_agua
 from app.database import get_db
-from app.models import TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
+from app.notificar import avisar
+from app.models import (
+    TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, AguaPendente, Apartamento, Cobranca, Conta, Usuario,
+    UsuarioApartamento,
+)
 from app.regras import (
     aluguel_vigente,
     chave_numero,
@@ -75,10 +80,14 @@ def em_resposta(conta: Conta) -> dict:
     }
 
 
-def nome_dos_moradores(db: Session, apartamento_id: int) -> str | None:
-    """Quem mora no apartamento agora (sem os Administradores), para guardar na cobrança.
+def nome_dos_moradores(db: Session, apartamento_id: int, referencia: str | None = None) -> str | None:
+    """Quem mora no apartamento no mês da cobrança (sem os Administradores), para guardar nela.
 
-    O(a) responsável vem primeiro. Mais de uma pessoa: "Ana e Bia". Quem já se mudou não entra.
+    O(a) responsável vem primeiro. Mais de uma pessoa: "Ana e Bia".
+    - Quem chega depois do mês da cobrança NÃO entra (a cobrança de dezembro não leva o nome
+      de quem chega em janeiro, e essa pessoa não vê o mês de dezembro no painel).
+    - Quem saiu antes do mês da cobrança, ou já se mudou, não entra.
+    Sem referência, vale o mês de hoje.
     """
     pessoas = (
         db.query(Usuario)
@@ -90,10 +99,28 @@ def nome_dos_moradores(db: Session, apartamento_id: int) -> str | None:
         )
         .all()
     )
-    # quem já se mudou (data de saída passada) não entra
-    pessoas = [p for p in pessoas if not (p.data_saida and p.data_saida <= date.today())]
+    referencia = referencia or date.today().strftime("%Y-%m")
+    ano, mes = (int(x) for x in referencia.split("-"))
+    inicio_mes = date(ano, mes, 1)
+    fim_mes = date(ano, mes, calendar.monthrange(ano, mes)[1])
+    pessoas = [
+        p for p in pessoas
+        if not (p.data_chegada and p.data_chegada > fim_mes)  # ainda não chegou neste mês
+        and not (p.data_saida and (p.data_saida < inicio_mes or p.data_saida <= date.today()))  # já saiu
+    ]
     nomes = [p.nome for p in sorted(pessoas, key=lambda p: (not p.principal, p.nome))]
     return " e ".join(nomes)[:200] or None
+
+
+def espaco_esgotado(tamanho: int) -> str | None:
+    """Mensagem de erro se gravar mais este arquivo passar do espaço total permitido (vitrine)."""
+    if not ESPACO_PDFS_MB:
+        return None
+    ocupado = sum(f.stat().st_size for pasta in (PASTA_CONTAS, PASTA_COMPROVANTES) if pasta.exists()
+                  for f in pasta.iterdir() if f.is_file())
+    if ocupado + tamanho > ESPACO_PDFS_MB * 1024 * 1024:
+        return "Espaço de demonstração cheio. Os arquivos são apagados todos os dias de madrugada."
+    return None
 
 
 def _buscar(db: Session, conta_id: int) -> Conta:
@@ -101,16 +128,6 @@ def _buscar(db: Session, conta_id: int) -> Conta:
     if conta is None:
         erro("Conta não encontrada.", 404)
     return conta
-
-
-def espaco_esgotado(tamanho: int) -> str | None:
-    """Mensagem de erro se gravar mais este PDF passar do espaço total permitido."""
-    if not ESPACO_PDFS_MB:
-        return None
-    ocupado = sum(f.stat().st_size for f in PASTA_CONTAS.glob("*.pdf")) if PASTA_CONTAS.exists() else 0
-    if ocupado + tamanho > ESPACO_PDFS_MB * 1024 * 1024:
-        return "Espaço de demonstração cheio. Os arquivos são apagados todos os dias de madrugada."
-    return None
 
 
 async def _salvar_pdf(arquivo: UploadFile) -> str:
@@ -218,7 +235,7 @@ async def lancar(
     for apto, centavos, parte_taxa, qtd in partes:
         conta.cobrancas.append(
             Cobranca(apartamento_id=apto.id, valor_centavos=centavos, taxa_centavos=parte_taxa, qtd_moradores=qtd,
-                     morador_nome=nome_dos_moradores(db, apto.id))
+                     morador_nome=nome_dos_moradores(db, apto.id, referencia))
         )
 
     db.add(conta)
@@ -237,12 +254,22 @@ async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db
     A tela usa o resultado para preencher o formulário; o lançamento continua
     sendo feito pelo botão "Lançar", depois de você conferir.
     """
+    conteudo = await _ler_pdf_enviado(arquivo)
+    return _ler_agua_do_pdf(conteudo, db)
+
+
+async def _ler_pdf_enviado(arquivo: UploadFile) -> bytes:
+    """Lê o arquivo enviado e confere se é um PDF dentro do tamanho máximo."""
     conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
     if len(conteudo) > TAMANHO_MAXIMO_PDF:
         erro(f"O PDF é grande demais (máximo de {PDF_MAXIMO_MB:g} MB).")
     if not conteudo.startswith(b"%PDF-"):
         erro("O arquivo precisa ser um PDF.")
+    return conteudo
 
+
+def _ler_agua_do_pdf(conteudo: bytes, db: Session) -> dict:
+    """Lê a conta de água e calcula a divisão com os moradores de hoje. Não grava nada."""
     texto, mensagem = extrair_texto(conteudo, layout=True)
     if mensagem:
         erro(f"Não deu para ler a conta: {mensagem}.")
@@ -295,6 +322,156 @@ async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db
         "soma": soma / 100,
         "avisos": avisos,
     }
+
+
+# ---------- Água aguardando aprovação ----------
+#
+# A automação baixa a conta da CORSAN e manda para cá: ela fica "aguardando aprovação",
+# com a divisão calculada. Só vira conta (e entra nas cobranças) quando a administração
+# aprova na tela Contas do mês. Descartar apaga a conta pendente e o PDF.
+
+NOMES_DOS_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+                   "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+
+def _mes_por_extenso(referencia: str) -> str:
+    ano, mes = referencia.split("-")
+    return f"{NOMES_DOS_MESES[int(mes) - 1]}/{ano}"
+
+
+def _pendente_em_resposta(pendente: AguaPendente, db: Session) -> dict:
+    caminho = PASTA_CONTAS / pendente.arquivo
+    problema = "O PDF desta conta não foi encontrado no servidor."
+    leitura = None
+    if caminho.is_file():
+        try:
+            leitura = _ler_agua_do_pdf(caminho.read_bytes(), db)
+        except HTTPException as falha:  # PDF danificado: a lista continua abrindo
+            problema = str(falha.detail)
+    if leitura is None:
+        leitura = {"agua": None, "esgoto": None, "taxa": None, "total": None, "referencia_fatura": None,
+                   "referencia_sugerida": None, "vencimento": None, "apartamentos_taxa": 0, "total_moradores": 0,
+                   "divisao": [], "soma": 0, "avisos": [problema]}
+    return {
+        "id": pendente.id,
+        "referencia": pendente.referencia,
+        "referencia_fatura": pendente.referencia_fatura,
+        "total": pendente.valor_total_centavos / 100,
+        "taxa": pendente.taxa_servico_centavos / 100,
+        "vencimento": pendente.vencimento,
+        "nome_original": pendente.nome_original,
+        "criado_em": pendente.criado_em,
+        "leitura": leitura,
+    }
+
+
+def _agua_ja_lancada(db: Session, referencia: str) -> bool:
+    return db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == referencia).first() is not None
+
+
+@router.post("/agua/pendente", response_model=esquemas.AguaPendente, status_code=201)
+async def agua_para_aprovar(
+    tarefas: BackgroundTasks, arquivo: UploadFile = File(...), db: Session = Depends(get_db)
+):
+    """Recebe o PDF da conta de água (da automação) e deixa aguardando a aprovação."""
+    conteudo = await _ler_pdf_enviado(arquivo)
+    lido = _ler_agua_do_pdf(conteudo, db)
+    if lido["total"] is None or lido["taxa"] is None:
+        erro("Não consegui ler o total ou a taxa da conta de água. Lance esta conta pela tela Contas do mês.", 422)
+    referencia = lido["referencia_sugerida"]
+    if not referencia:
+        erro("Não achei o mês da fatura no PDF. Lance esta conta pela tela Contas do mês.", 422)
+    if _agua_ja_lancada(db, referencia):
+        erro("A conta de água desta cobrança já foi lançada.", 409)
+    if db.query(AguaPendente).filter(AguaPendente.referencia == referencia).first():
+        erro("A conta de água desta cobrança já está aguardando a sua aprovação.", 409)
+
+    mensagem_espaco = espaco_esgotado(len(conteudo))
+    if mensagem_espaco:
+        erro(mensagem_espaco, 507)
+    PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
+    nome = f"{uuid.uuid4().hex}.pdf"
+    (PASTA_CONTAS / nome).write_bytes(conteudo)
+    pendente = AguaPendente(
+        referencia=referencia,
+        referencia_fatura=lido["referencia_fatura"],
+        valor_total_centavos=round(lido["total"] * 100),
+        taxa_servico_centavos=round(lido["taxa"] * 100),
+        vencimento=lido["vencimento"],
+        arquivo=nome,
+        nome_original=(arquivo.filename or "")[:200] or None,
+    )
+    db.add(pendente)
+    db.commit()
+    # O aviso vai depois da resposta: um e-mail lento não segura a automação
+    tarefas.add_task(avisar, f"ImovelConta: conta de água da cobrança de {_mes_por_extenso(referencia)} "
+                             "aguardando a sua aprovação. Abra Contas do mês para conferir e aprovar.")
+    return _pendente_em_resposta(pendente, db)
+
+
+@router.get("/agua/pendentes", response_model=list[esquemas.AguaPendente])
+def listar_agua_pendente(db: Session = Depends(get_db)):
+    pendentes = db.query(AguaPendente).order_by(AguaPendente.referencia).all()
+    return [_pendente_em_resposta(p, db) for p in pendentes]
+
+
+def _buscar_pendente(db: Session, pendente_id: int) -> AguaPendente:
+    pendente = db.get(AguaPendente, pendente_id)
+    if pendente is None:
+        erro("Esta conta de água não está mais aguardando aprovação.", 404)
+    return pendente
+
+
+@router.get("/agua/pendentes/{pendente_id}/pdf")
+def pdf_agua_pendente(pendente_id: int, db: Session = Depends(get_db)):
+    pendente = _buscar_pendente(db, pendente_id)
+    caminho = PASTA_CONTAS / pendente.arquivo
+    if not caminho.is_file():
+        erro("O PDF desta conta não foi encontrado no servidor.", 404)
+    return FileResponse(caminho, media_type="application/pdf",
+                        filename=f"conta-agua-{pendente.referencia}.pdf", content_disposition_type="inline")
+
+
+@router.post("/agua/pendentes/{pendente_id}/aprovar", response_model=esquemas.Conta, status_code=201)
+def aprovar_agua(pendente_id: int, db: Session = Depends(get_db)):
+    """Lança a conta de água com a divisão de hoje e a coloca nas cobranças do mês."""
+    pendente = _buscar_pendente(db, pendente_id)
+    if _agua_ja_lancada(db, pendente.referencia):
+        erro("A conta de água desta cobrança já foi lançada. Descarte esta, se for repetida.", 409)
+    divisao, mensagem = dividir_conta_de_agua(
+        pendente.valor_total_centavos, pendente.taxa_servico_centavos, db.query(Apartamento).all()
+    )
+    if mensagem:
+        erro(mensagem)
+    conta = Conta(
+        tipo="agua",
+        referencia=pendente.referencia,
+        vencimento=pendente.vencimento,
+        valor_total_centavos=pendente.valor_total_centavos,
+        taxa_servico_centavos=pendente.taxa_servico_centavos,
+        arquivo=pendente.arquivo,  # o PDF passa a ser da conta
+        nome_original=pendente.nome_original,
+    )
+    for apto, parte_taxa, consumo in divisao:
+        conta.cobrancas.append(
+            Cobranca(apartamento_id=apto.id, valor_centavos=parte_taxa + consumo, taxa_centavos=parte_taxa,
+                     qtd_moradores=apto.qtd_moradores, morador_nome=nome_dos_moradores(db, apto.id, pendente.referencia))
+        )
+    db.add(conta)
+    db.delete(pendente)
+    db.commit()
+    return em_resposta(conta)
+
+
+@router.delete("/agua/pendentes/{pendente_id}", response_model=esquemas.Ok)
+def descartar_agua(pendente_id: int, db: Session = Depends(get_db)):
+    """Apaga a conta de água pendente e o PDF dela. Nada entra nas cobranças."""
+    pendente = _buscar_pendente(db, pendente_id)
+    arquivo = pendente.arquivo
+    db.delete(pendente)
+    db.commit()
+    (PASTA_CONTAS / arquivo).unlink(missing_ok=True)
+    return esquemas.Ok()
 
 
 @router.post("/agua/anexar-pdf", response_model=esquemas.Conta)
@@ -536,7 +713,7 @@ def gerar_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_d
         )
         for apartamento, valor in com_valor:
             conta.cobrancas.append(Cobranca(apartamento_id=apartamento.id, valor_centavos=valor,
-                                            morador_nome=nome_dos_moradores(db, apartamento.id)))
+                                            morador_nome=nome_dos_moradores(db, apartamento.id, referencia)))
         db.add(conta)
         criadas.append(conta)
 
@@ -563,6 +740,105 @@ def gerar_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_d
     return {"contas": [em_resposta(c) for c in criadas], "mensagem": " ".join(partes)}
 
 
+@router.post("/gerar-mes/refazer", response_model=esquemas.GerarMesResultado)
+def refazer_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_db)):
+    """Gera de novo as cobranças do mês que já existem, com os valores e nomes de hoje.
+
+    Para aluguel, condomínio, IPTU e internet do mês: confere cada apartamento ativo de novo
+    (aluguel do histórico daquele mês, valores cadastrados e quem mora no mês) e
+    - atualiza o valor e o nome da cobrança que já existe (o "Paga" continua como estava);
+    - cria a que falta;
+    - tira a de quem não cobra mais aquele item (só se ainda não foi paga).
+    A água não muda de valor (vem da conta da CORSAN); só o nome de quem mora é conferido.
+    O vencimento muda só se for informado.
+    Só vale para o mês passado, o atual e os próximos: um mês antigo (do histórico importado)
+    seria refeito com o cadastro de hoje e perderia os valores e nomes daquela época.
+    """
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    data_vencimento, mensagem = ler_vencimento(dados.vencimento)
+    if mensagem:
+        erro(mensagem)
+    hoje = date.today()
+    mes_passado = f"{hoje.year - 1}-12" if hoje.month == 1 else f"{hoje.year}-{hoje.month - 1:02d}"
+    if referencia < mes_passado:
+        erro("Só dá para gerar de novo o mês passado, o atual e os próximos. "
+             "Um mês antigo seria refeito com o cadastro de hoje e perderia o histórico daquela época.")
+
+    apartamentos = db.query(Apartamento).filter(Apartamento.ativo == True).all()  # noqa: E712
+    atualizadas = criadas = removidas = pagas_mantidas = 0
+    contas_mexidas = []
+    for tipo, coluna in TIPOS_FIXOS.items():
+        if tipo == "aluguel":
+            vigentes = [(a, aluguel_vigente(a.alugueis, referencia)) for a in apartamentos]
+            com_valor = {a.id: linha.valor_centavos for a, linha in vigentes if linha and linha.valor_centavos}
+        else:
+            com_valor = {a.id: getattr(a, coluna) for a in apartamentos if getattr(a, coluna)}
+        conta = (db.query(Conta)
+                 .filter(Conta.tipo == tipo, Conta.referencia == referencia, Conta.apartamento_id.is_(None))
+                 .first())
+        if conta is None:
+            if not com_valor:
+                continue
+            conta = Conta(tipo=tipo, referencia=referencia, vencimento=data_vencimento or vencimento_do_mes(referencia),
+                          valor_total_centavos=0, arquivo="", apartamento_id=None)
+            db.add(conta)
+        elif data_vencimento:
+            conta.vencimento = data_vencimento
+
+        existentes = {c.apartamento_id: c for c in conta.cobrancas}
+        for apto_id, valor in com_valor.items():
+            nome = nome_dos_moradores(db, apto_id, referencia)
+            cobranca = existentes.get(apto_id)
+            if cobranca is None:
+                conta.cobrancas.append(Cobranca(apartamento_id=apto_id, valor_centavos=valor, morador_nome=nome))
+                criadas += 1
+            elif (cobranca.valor_centavos, cobranca.morador_nome) != (valor, nome):
+                cobranca.valor_centavos, cobranca.morador_nome = valor, nome
+                atualizadas += 1
+        for apto_id, cobranca in existentes.items():
+            if apto_id in com_valor:
+                continue
+            if cobranca.paga:
+                pagas_mantidas += 1  # já foi paga: não some sozinha
+            else:
+                conta.cobrancas.remove(cobranca)
+                db.delete(cobranca)
+                removidas += 1
+        conta.valor_total_centavos = sum(c.valor_centavos for c in conta.cobrancas)
+        if not conta.cobrancas:
+            db.delete(conta)
+        else:
+            contas_mexidas.append(conta)
+
+    # Água do mês: confere só o nome de quem mora em cada apartamento
+    agua = db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == referencia).first()
+    if agua is not None:
+        for cobranca in agua.cobrancas:
+            nome = nome_dos_moradores(db, cobranca.apartamento_id, referencia)
+            if cobranca.morador_nome != nome:
+                cobranca.morador_nome = nome
+                atualizadas += 1
+        contas_mexidas.append(agua)
+
+    db.commit()
+    if not (atualizadas or criadas or removidas):
+        texto = "Conferi tudo de novo: as cobranças do mês já estavam certas. Nada mudou."
+    else:
+        partes = []
+        if atualizadas:
+            partes.append(f"{atualizadas} atualizada(s)")
+        if criadas:
+            partes.append(f"{criadas} criada(s)")
+        if removidas:
+            partes.append(f"{removidas} retirada(s)")
+        texto = "Cobranças do mês geradas de novo: " + ", ".join(partes) + "."
+    if pagas_mantidas:
+        texto += f" {pagas_mantidas} cobrança(s) já paga(s) de quem não cobra mais aquele item ficaram como estavam."
+    return {"contas": [em_resposta(c) for c in contas_mexidas], "mensagem": texto}
+
+
 @router.post("/cobrancas/{cobranca_id}/paga", response_model=esquemas.Conta)
 def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depends(get_db)):
     cobranca = db.get(Cobranca, cobranca_id)
@@ -570,7 +846,7 @@ def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depe
         erro("Cobrança não encontrada.", 404)
 
     cobranca.paga = dados.paga
-    cobranca.paga_em = date.today() if dados.paga else None
+    cobranca.paga_em = dados.paga_em if dados.paga else None
     db.commit()
     return em_resposta(cobranca.conta)
 
@@ -597,11 +873,10 @@ def marcar_mes_pago(dados: esquemas.MarcarMesPago, db: Session = Depends(get_db)
     if not cobrancas:
         erro("Este apartamento não tem cobrança neste mês.", 404)
 
-    hoje = date.today()
     for cobranca in cobrancas:
         if cobranca.paga != dados.paga:
             cobranca.paga = dados.paga
-            cobranca.paga_em = hoje if dados.paga else None
+            cobranca.paga_em = dados.paga_em if dados.paga else None
     db.commit()
     return [em_resposta(c.conta) for c in {c.conta_id: c for c in cobrancas}.values()]
 

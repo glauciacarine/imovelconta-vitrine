@@ -1,4 +1,4 @@
-import { apartamentoVazio, faltaPagar, semCentavos, vencimentoDoMes } from '../../../core/cobranca';
+import { apartamentoVazio, faltaPagar, valorExato, vencimentoDoMes } from '../../../core/cobranca';
 import { Conta, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
 
 /**
@@ -27,11 +27,12 @@ export interface Linha {
   morador: string | null; // quem morava (guardado em cada cobrança); "Ana / Bia" se mudou no mês
   apto: string | null; // o apartamento (útil no histórico de um(a) Morador(a))
   valores: Partial<Record<Coluna, number>>;
-  total: number; // cobrança do mês, sem os centavos (a internet fica fora)
+  total: number; // cobrança do mês, exata (a internet fica fora)
   pago: number;
   emAberto: number;
   internet: number | null; // cobrada separada
   internetAberto: number;
+  pessoas: number | null; // moradores no mês (da cobrança da água)
   vazio: boolean; // fora das somas: aparece, mas não é cobrança de ninguém (veja motivoFora)
   motivoFora: 'vazio' | 'sem-morador' | null; // 0 moradores e sem aluguel / sem aluguel e sem nome (205, Cond)
   luzId: number | null; // conta de luz do mês/apartamento, para abrir o PDF
@@ -54,7 +55,7 @@ export interface Relatorio {
   linhas: Linha[];
   colunas: Coluna[]; // só as que têm algum valor, para a tabela não ficar larga à toa
   totais: Partial<Record<Coluna, number>>;
-  total: number; // cobranças do mês, sem os centavos
+  total: number; // cobranças do mês, exatas
   pago: number;
   emAberto: number;
   internet: number; // total separado da internet
@@ -105,14 +106,14 @@ export function montarRelatorio(
   const pagoMes = new Map<Linha, number>();
   // Moradores no mês, guardados na cobrança da água (para saber se o apartamento estava vazio)
   const pessoas = new Map<Linha, number | null>();
-  // Partes da cobrança do mês ainda não pagas (para o "em aberto" sem centavos)
+  // Partes da cobrança do mês ainda não pagas (para o "em aberto")
   const abertas = new Map<Linha, Set<Coluna>>();
   const linha = (rotulo: string): Linha => {
     let atual = linhas.get(rotulo);
     if (!atual) {
       atual = {
         rotulo, morador: null, apto: null, valores: {}, total: 0, pago: 0, emAberto: 0,
-        internet: null, internetAberto: 0, vazio: false, motivoFora: null, luzId: null,
+        internet: null, internetAberto: 0, pessoas: null, vazio: false, motivoFora: null, luzId: null,
       };
       linhas.set(rotulo, atual);
     }
@@ -151,7 +152,10 @@ export function montarRelatorio(
         if (!cobranca.paga) atual.internetAberto = somar(atual.internetAberto, cobranca.valor);
       } else {
         atual.valores[tipo] = somar(atual.valores[tipo] ?? 0, cobranca.valor);
-        if (tipo === 'agua') pessoas.set(atual, cobranca.qtd_moradores);
+        if (tipo === 'agua') {
+          pessoas.set(atual, cobranca.qtd_moradores);
+          atual.pessoas = cobranca.qtd_moradores;
+        }
         somaMes.set(atual, somar(somaMes.get(atual) ?? 0, cobranca.valor));
         if (cobranca.paga) pagoMes.set(atual, somar(pagoMes.get(atual) ?? 0, cobranca.valor));
         else {
@@ -166,28 +170,28 @@ export function montarRelatorio(
     }
   }
 
-  // A cobrança do mês entra sem os centavos (arredondada para baixo)
+  // A cobrança do mês entra exata, com os centavos
   for (const [linhaMes, soma] of somaMes) {
-    linhaMes.total = semCentavos(soma);
+    linhaMes.total = valorExato(soma);
     linhaMes.emAberto = faltaPagar(linhaMes.total, pagoMes.get(linhaMes) ?? 0);
     linhaMes.pago = somar(linhaMes.total, -linhaMes.emAberto);
   }
   for (const [l, conjunto] of nomes) l.morador = [...conjunto].join(' / ');
   for (const [l, conjunto] of aptos) l.apto = [...conjunto].sort((a, b) => ordem.compare(a, b)).join(' / ');
-  // Nenhuma parte aparece com centavos: o aluguel, o condomínio e o IPTU sem os centavos,
-  // e a água fica com o que sobra da cobrança do mês (980,74 → aluguel 900 + água 80 = 980)
+  // Cada parte aparece exata; a água fica com o que sobra da cobrança do mês,
+  // para as partes sempre fecharem com o total (980,74 → aluguel 900 + água 80,74)
   for (const linhaMes of somaMes.keys()) {
     let outras = 0;
     for (const coluna of COLUNAS) {
       const valor = linhaMes.valores[coluna];
       if (coluna === 'agua' || valor === undefined) continue;
-      linhaMes.valores[coluna] = semCentavos(valor);
+      linhaMes.valores[coluna] = valorExato(valor);
       outras = somar(outras, linhaMes.valores[coluna]!);
     }
     if (linhaMes.valores.agua !== undefined) {
       linhaMes.valores.agua = Math.max(0, somar(linhaMes.total, -outras));
     }
-    // Em aberto = as partes ainda não pagas, com os valores sem centavos
+    // Em aberto = as partes ainda não pagas
     let aberto = 0;
     for (const coluna of abertas.get(linhaMes) ?? []) aberto = somar(aberto, linhaMes.valores[coluna] ?? 0);
     linhaMes.emAberto = Math.min(aberto, linhaMes.total);
@@ -200,7 +204,7 @@ export function montarRelatorio(
       linhaMes.motivoFora = 'vazio';
     }
   }
-  // Sem aluguel e sem nome de Morador(a) (o apartamento de uso próprio, o condomínio): fora das somas.
+  // Sem aluguel e sem nome de Morador(a) (o apartamento da família, o condomínio): fora das somas.
   // No histórico de uma pessoa, tudo é dela.
   if (!filtro.morador) {
     for (const l of linhas.values()) {
@@ -242,7 +246,7 @@ export function montarRelatorio(
   const ordenadas = [...linhas.values()].sort((a, b) => comparar(a.rotulo, b.rotulo));
   detalhes.sort((a, b) => comparar(a.rotulo, b.rotulo) || (a.tipo === 'mes' ? -1 : 1));
 
-  // As somas ficam sem os centavos e sem as linhas fora da soma (vazio, uso próprio, condomínio)
+  // As somas ficam exatas e sem as linhas fora da soma (vazio, família, condomínio)
   const cobradas = ordenadas.filter((l) => !l.vazio);
   const totais: Partial<Record<Coluna, number>> = {};
   for (const l of cobradas) {
@@ -252,9 +256,9 @@ export function montarRelatorio(
     }
   }
   for (const coluna of COLUNAS) {
-    if (totais[coluna] !== undefined) totais[coluna] = semCentavos(totais[coluna]!);
+    if (totais[coluna] !== undefined) totais[coluna] = valorExato(totais[coluna]!);
   }
-  const soma = (valor: (l: Linha) => number) => semCentavos(cobradas.reduce((s, l) => somar(s, valor(l)), 0));
+  const soma = (valor: (l: Linha) => number) => valorExato(cobradas.reduce((s, l) => somar(s, valor(l)), 0));
   const vazias = new Set(ordenadas.filter((l) => l.vazio).map((l) => l.rotulo));
 
   return {
@@ -323,7 +327,7 @@ export function gerarCsv(
   const internet = relatorio.temInternet ? ['Internet', 'Internet em aberto'] : [];
   linhas.push([
     rotulo, extra, ...relatorio.colunas.map((c) => NOME_COLUNA[c]),
-    'Cobrança do mês (sem centavos)', 'Pago', 'Em aberto', ...internet, 'Conta de luz',
+    'Cobrança do mês', 'Pago', 'Em aberto', ...internet, 'Conta de luz',
   ]);
   for (const l of relatorio.linhas) {
     linhas.push([

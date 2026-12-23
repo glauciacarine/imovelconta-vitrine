@@ -13,8 +13,8 @@ import { DataBrPipe, NumeroBrPipe, ReaisPipe, numeroBr } from '../../../core/for
 import { Acerto, AcertoEntrada } from '../../../core/modelos';
 
 /**
- * Número digitado: "12.000" → 12000 (ponto de milhar); "180,50" → 180.5.
- * Em dinheiro, o último separador com 2 casas é o dos centavos ("180.50" também vale).
+ * Número digitado: "19.494" → 19494 (ponto de milhar); "242,18" → 242.18.
+ * Em dinheiro, o último separador com 2 casas é o dos centavos ("242.18" também vale).
  */
 function numeroDoCampo(texto: string, dinheiro = false): number | null {
   let limpo = texto.replace(/R\$|kwh|\s/gi, '');

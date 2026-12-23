@@ -27,7 +27,7 @@
     } @else if (painel.usuario.administrador) {
       <h1>Olá, {{ painel.usuario.nome }}!</h1>
       <p>
-        O que está pendente e os avisos publicados.
+        O que está pendente.
         As cobranças ficam em <a routerLink="/admin/contas">Contas do mês</a> e <a routerLink="/admin/historico">Histórico</a>.
       </p>
     } @else {
@@ -46,9 +46,10 @@
       @if (painel.apartamentos.length) {
         @for (apartamento of painel.apartamentos; track apartamento.id) {
           <div class="apartamento-endereco">
-            <span class="selo-apartamento">Apartamento {{ apartamento.numero }}</span>
-
             <div class="ficha-apartamento">
+              <!-- Esquerda: apartamento, endereço e características. Direita: Wi-Fi, na altura do apartamento -->
+              <div class="ficha-apartamento__esquerda">
+              <span class="selo-apartamento">Apartamento {{ apartamento.numero }}</span>
               @if (painel.endereco) {
                 <div class="endereco">
                   <address>
@@ -67,6 +68,10 @@
                   </button>
                 </div>
               }
+              @if (caracteristicas(apartamento); as frase) {
+                <p class="caracteristicas-apartamento">{{ frase }}</p>
+              }
+              </div>
 
               @if (apartamento.redes_wifi.length) {
                 <div class="wifi">
@@ -150,6 +155,40 @@
                   · Apto {{ proximo.apartamento }}
                 }
               </span>
+              @if (chavePix(proximo.tipo); as pix) {
+                <span class="pix-chave">
+                  <span class="dica">Pix{{ pix.tipo_nome ? ' (' + pix.tipo_nome + ')' : '' }}:</span>
+                  <span class="pix-chave__valor">{{ pix.chave_formatada }}</span>
+                  <button type="button" class="botao botao--pequeno botao--contorno"
+                          (click)="copiarWifi(pix.chave, 'pix-' + proximo.tipo + '-' + proximo.apartamento)">
+                    {{ wifiCopiado() === 'pix-' + proximo.tipo + '-' + proximo.apartamento ? 'Copiado!' : 'Copiar' }}
+                  </button>
+                </span>
+                @if (pix.nome) {
+                  <span class="dica">em nome de {{ pix.nome }}</span>
+                }
+              }
+              @if (proximo.referencia && !proximo.paga) {
+                @if (jaInformado(proximo)) {
+                  <span class="etiqueta etiqueta--informado avisar-pagamento__etiqueta">Pagamento informado · aguardando confirmação</span>
+                } @else if (!visualizando()) {
+                  @if (avisando() === chaveDo(proximo)) {
+                    <span class="avisar-pagamento">
+                      <label class="dica" [for]="'comprovante-' + chaveDo(proximo)">Comprovante (opcional): PDF ou foto, até 1 MB (demonstração)</label>
+                      <input type="file" [id]="'comprovante-' + chaveDo(proximo)" accept="application/pdf,image/jpeg,image/png"
+                             (change)="escolherComprovante($event)" />
+                      <span class="avisar-pagamento__botoes">
+                        <button type="button" class="botao botao--pequeno" [disabled]="enviandoAviso()" (click)="enviarAviso(proximo)">
+                          {{ enviandoAviso() ? 'Enviando...' : 'Enviar' }}
+                        </button>
+                        <button type="button" class="botao botao--pequeno botao--contorno" (click)="avisando.set(null)">Cancelar</button>
+                      </span>
+                    </span>
+                  } @else {
+                    <button type="button" class="botao botao--pequeno botao--contorno avisar-pagamento__abrir" (click)="abrirAviso(proximo)">Avisar que paguei</button>
+                  }
+                }
+              }
             </span>
             @if (proximo.referencia) {
               @if (proximo.paga) {
@@ -287,7 +326,8 @@
     </section>
   }
 
-  @if (!ehHistorico()) {
+  <!-- Avisos: só para os(as) Moradores(as) (e na visualização do painel deles(as)) -->
+  @if (!ehHistorico() && (!painel.usuario.administrador || visualizando())) {
   @for (aviso of painel.avisos; track aviso.id) {
     <section class="cartao aviso-mural">
       <div class="aviso-mural__topo">

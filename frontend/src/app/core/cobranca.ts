@@ -1,27 +1,26 @@
 /**
  * Regras da cobrança do mês, usadas em todas as telas.
  *
- * - A cobrança do mês (aluguel + água + condomínio + IPTU) é cobrada sem os centavos,
- *   sempre arredondando para baixo: R$ 980,74 → R$ 980,00.
+ * - A cobrança do mês (aluguel + água + condomínio + IPTU) é cobrada exata, com os centavos:
+ *   R$ 980,74 é R$ 980,74 (nada é arredondado para cima nem para baixo).
  * - A cobrança tem o nome do mês do aluguel (pago adiantado) e vence no dia 5 desse mês:
  *   a cobrança de dezembro vence em 05/12. Ela leva a água, a internet e o condomínio
  *   do mês anterior (novembro) e o aluguel e o IPTU de dezembro.
  * - A conta de luz continua com o mês da conta da RGE (o consumo).
  */
 
-/** Tira os centavos, arredondando para baixo: 980.74 → 980. */
-export function semCentavos(valor: number): number {
-  // arredonda para o centavo antes, para 980.9999999 (erro de conta) não virar 980
-  return Math.floor(Math.round(valor * 100) / 100);
+/** O valor exato, em centavos: 980.74 → 980.74. Só tira o "erro de conta" do computador
+ *  (0.1 + 0.2 = 0.30000000000000004 vira 0.3); não arredonda o dinheiro. */
+export function valorExato(valor: number): number {
+  return Math.round(valor * 100) / 100;
 }
 
 /**
- * Quanto falta pagar da cobrança do mês: o total sem centavos menos o que já foi pago.
- * Ex.: total R$ 980,74 (cobrado R$ 980,00), aluguel de R$ 900,00 pago → falta R$ 80,00.
+ * Quanto falta pagar da cobrança do mês: o total menos o que já foi pago.
+ * Ex.: total R$ 980,74, aluguel de R$ 900,00 pago → falta R$ 80,74.
  */
-export function faltaPagar(totalSemCentavos: number, pago: number): number {
-  // o que foi pago também conta sem os centavos: 980 - 80,74 pagos (água) → falta 900
-  return Math.max(0, Math.round((totalSemCentavos - semCentavos(pago)) * 100) / 100);
+export function faltaPagar(total: number, pago: number): number {
+  return Math.max(0, valorExato(total - pago));
 }
 
 /** "2026-12" → "2026-12-05": a cobrança vence no dia 5 do próprio mês. */
@@ -54,7 +53,7 @@ export function apartamentoVazio(pessoas: number | null | undefined, temAluguel:
 /**
  * Por que uma linha fica fora das somas (ou null se ela conta):
  * - 'vazio': 0 moradores e sem aluguel;
- * - 'sem-morador': sem aluguel e sem nome de Morador(a) (o apartamento de uso próprio, o condomínio).
+ * - 'sem-morador': sem aluguel e sem nome de Morador(a) (o apartamento da família, o condomínio).
  * Com o nome de um(a) Morador(a), é cobrança de alguém e sempre conta.
  */
 export function motivoForaDaSoma(

@@ -305,6 +305,26 @@ TIPOS_FIXOS = {
 }
 
 
+class AguaPendente(Base):
+    """Conta de água que a automação baixou e leu, esperando a aprovação da administração.
+
+    Ainda não é uma conta: não aparece nas cobranças nem para os moradores. Ao aprovar,
+    vira uma Conta de água (com a divisão entre os apartamentos) e esta linha é apagada;
+    ao descartar, a linha e o PDF são apagados. Uma por mês de cobrança.
+    """
+    __tablename__ = "agua_pendente"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    referencia: Mapped[str] = mapped_column(String(7), nullable=False, unique=True)  # mês da cobrança
+    referencia_fatura: Mapped[str | None] = mapped_column(String(7), nullable=True)  # mês impresso na fatura
+    valor_total_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+    taxa_servico_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+    vencimento: Mapped[date | None] = mapped_column(Date, nullable=True)
+    arquivo: Mapped[str] = mapped_column(String(64), nullable=False)
+    nome_original: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
 class Conta(Base):
     """Uma conta ou cobrança do mês.
 
@@ -514,3 +534,43 @@ class AluguelHistorico(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     apartamento: Mapped["Apartamento"] = relationship(back_populates="alugueis")
+
+
+class PagamentoInformado(Base):
+    """O(a) morador(a) avisou que pagou (com o comprovante, se quiser anexar).
+
+    Não marca nada como pago: a administração confere e confirma (ou recusa) nas Pendências.
+    tipo: "mes" (a cobrança do mês: aluguel, água, condomínio e IPTU) ou "internet".
+    situacao: "pendente", "confirmado" ou "recusado".
+    """
+    __tablename__ = "pagamentos_informados"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    referencia: Mapped[str] = mapped_column(String(7), nullable=False)  # "AAAA-MM"
+    tipo: Mapped[str] = mapped_column(String(10), nullable=False)
+    situacao: Mapped[str] = mapped_column(String(12), nullable=False, default="pendente")
+    criado_em: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
+
+    # Comprovante (opcional): nome aleatório no servidor e o nome original do arquivo
+    arquivo: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    nome_original: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    usuario: Mapped["Usuario"] = relationship()
+    apartamento: Mapped["Apartamento"] = relationship()
+
+
+class ChavePix(Base):
+    """Chave Pix de uma cobrança ("mes" = cobrança do mês, ou "internet"): uma por cobrança.
+
+    Aparece no painel dos(as) Moradores(as), com o tipo e o nome de quem recebe, para copiar.
+    tipo: "cpf", "cnpj", "email", "celular" ou "aleatoria". A chave fica guardada sem pontuação.
+    """
+    __tablename__ = "chaves_pix"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    cobranca: Mapped[str] = mapped_column(String(10), nullable=False, unique=True)
+    tipo: Mapped[str] = mapped_column(String(10), nullable=False)
+    chave: Mapped[str] = mapped_column(String(100), nullable=False)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)  # quem recebe

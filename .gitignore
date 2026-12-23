@@ -18,3 +18,6 @@ frontend/.angular/
 # Dados para importar (planilhas antigas convertidas): nunca vão para o GitHub
 historico-*.json
 importacao/
+
+# Logs do servidor (avisos e automações)
+logs/

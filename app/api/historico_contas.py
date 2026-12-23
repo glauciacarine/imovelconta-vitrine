@@ -1,23 +1,27 @@
 """Histórico de contas na visão da administração: todas as contas, como a moradora vê as dela.
 
-Linhas: a cobrança do mês (aluguel + água + condomínio + IPTU, sem os centavos), a internet,
+Linhas: a cobrança do mês (aluguel + água + condomínio + IPTU, exata), a internet,
 a conta de luz da RGE de cada apartamento e a conta de água da Corsan do prédio (com valor,
 vencimento, situação na concessionária e o PDF).
 Filtros (todos opcionais e combináveis): mês, apartamento, morador(a) e tipo de conta.
 
 Fora da soma (não é pendência): a cobrança sem aluguel e sem nome de Morador(a) — o apartamento
-vazio, o de uso próprio e o condomínio. "vazio" quando tem 0 moradores.
+vazio, o da família e o condomínio. "vazio" quando tem 0 moradores.
 """
 from datetime import date, datetime
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.dependencias import administradora_da_api, erro
 from app.api.painel import inicio_da_moradia
 from app.database import get_db
-from app.models import Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
+from app.historico_word import gerar_docx, linhas_do_historico
+from app.models import Apartamento, Cobranca, Conta, PagamentoInformado, Usuario, UsuarioApartamento
 from app.regras import chave_numero, ler_referencia, mesmo_morador, vencimento_do_mes
 
 router = APIRouter(prefix="/admin/historico-contas", tags=["Histórico de contas"],
@@ -50,6 +54,8 @@ class LinhaHistorico(BaseModel):
     situacao: str | None = None
     situacao_paga_em: date | None = None
     situacao_conferida_em: datetime | None = None
+    # Comprovante que o(a) morador(a) mandou ao avisar que pagou (cobrança do mês e internet)
+    comprovante_id: int | None = None
 
 
 class OpcaoApartamento(BaseModel):
@@ -67,11 +73,6 @@ class HistoricoDeContas(BaseModel):
     linhas: list[LinhaHistorico]
     apartamentos: list[OpcaoApartamento]
     moradores: list[OpcaoMorador]
-
-
-def _sem_centavos(centavos: int) -> int:
-    """980,74 → 980,00 (a cobrança do mês é sem os centavos, arredondada para baixo)."""
-    return (centavos // 100) * 100
 
 
 @router.get("", response_model=HistoricoDeContas)
@@ -140,8 +141,9 @@ def historico_de_contas(
             })
     for (apto_id, ref, nome), itens in grupos.items():
         itens.sort(key=lambda c: ORDEM_ITENS.index(c.conta.tipo))
-        total = _sem_centavos(sum(c.valor_centavos for c in itens))
-        pago = _sem_centavos(sum(c.valor_centavos for c in itens if c.paga))
+        # A cobrança do mês é exata, com os centavos
+        total = sum(c.valor_centavos for c in itens)
+        pago = sum(c.valor_centavos for c in itens if c.paga)
         aberto = max(0, total - pago)
         fora = None
         if not nome and not any(c.conta.tipo == "aluguel" for c in itens):
@@ -224,6 +226,16 @@ def historico_de_contas(
     if tipo:
         linhas = [l for l in linhas if l["tipo"] == tipo]
 
+    # Comprovantes dos pagamentos informados (o mais recente de cada cobrança; os recusados não)
+    comprovantes = {}
+    for p in (db.query(PagamentoInformado)
+              .filter(PagamentoInformado.arquivo.is_not(None), PagamentoInformado.situacao != "recusado")
+              .order_by(PagamentoInformado.id)):
+        comprovantes[(p.apartamento_id, p.referencia, p.tipo)] = p.id
+    for linha in linhas:
+        if linha["tipo"] in ("mes", "internet"):
+            linha["comprovante_id"] = comprovantes.get((linha["apartamento_id"], linha["referencia"], linha["tipo"]))
+
     ordem_tipo = {"mes": 0, "internet": 1, "luz": 2, "agua": 3}
     # Mês mais recente primeiro; no mês, por apartamento: cobrança do mês, internet, luz
     linhas.sort(key=lambda l: (chave_numero(l["apartamento_numero"]), ordem_tipo[l["tipo"]]))
@@ -240,3 +252,26 @@ def historico_de_contas(
         "moradores": [{"id": u.id, "nome": u.nome, "saiu": u.data_saida is not None and u.data_saida < hoje}
                       for u in moradores],
     }
+
+
+@router.get("/morador/{usuario_id}/word")
+def historico_em_word(usuario_id: int, db: Session = Depends(get_db)):
+    """Baixa o histórico do(a) morador(a) em Word, na tabela Data | Referência | ... | Total.
+
+    Montado na hora a partir das cobranças com o nome da pessoa (de todos os apartamentos
+    em que ela morou): cobrança gerada de novo ou excluída já sai atualizada no arquivo.
+    """
+    pessoa = db.get(Usuario, usuario_id)
+    if pessoa is None or pessoa.administrador:
+        erro("Morador(a) não encontrado(a).", 404)
+    cobrancas = [c for c in db.query(Cobranca).join(Conta, Conta.id == Cobranca.conta_id).all()
+                 if mesmo_morador(pessoa.nome, c.morador_nome)]
+    aptos = sorted({c.apartamento.numero for c in cobrancas if c.apartamento}, key=chave_numero)
+    titulo = f"Histórico de {pessoa.nome}" + (f" – Apto {' / '.join(aptos)}" if aptos else "")
+    conteudo = gerar_docx(titulo, linhas_do_historico(cobrancas))
+    nome = f"Historico - {pessoa.nome}.docx"
+    return Response(
+        conteudo,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename=\"historico.docx\"; filename*=UTF-8''{quote(nome)}"},
+    )

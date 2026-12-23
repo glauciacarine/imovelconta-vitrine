@@ -1,0 +1,126 @@
+<div class="cabecalho-pagina">
+  <h1>Pix</h1>
+  <p>
+    A chave Pix de cada cobrança aparece no painel dos(as) Moradores(as), junto com o tipo e o nome de quem recebe,
+    com um botão para copiar.
+  </p>
+</div>
+
+<div class="grade grade--formulario-largo">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (chaves().length) {
+      <div class="tabela-rolagem">
+        <table class="tabela-cartoes">
+          <thead>
+            <tr>
+              <th>Cobrança</th>
+              <th>Tipo</th>
+              <th>Chave</th>
+              <th>Quem recebe</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (chave of chaves(); track chave.id) {
+              <tr>
+                <td data-rotulo="Cobrança"><strong>{{ nomesCobranca[chave.cobranca] }}</strong></td>
+                <td data-rotulo="Tipo">
+                  @if (chave.tipo_nome) {
+                    {{ chave.tipo_nome }}
+                  } @else {
+                    <span class="etiqueta etiqueta--alerta">Falta informar</span>
+                  }
+                </td>
+                <td data-rotulo="Chave" class="pix-chave__valor">{{ chave.chave_formatada }}</td>
+                <td data-rotulo="Quem recebe">
+                  @if (chave.nome) {
+                    {{ chave.nome }}
+                  } @else {
+                    <span class="etiqueta etiqueta--alerta">Falta informar</span>
+                  }
+                </td>
+                <td>
+                  <div class="acoes">
+                    <button type="button" class="botao-icone" title="Editar"
+                            [attr.aria-label]="'Editar a chave Pix da ' + nomesCobranca[chave.cobranca]" (click)="editar(chave)">
+                      <app-icone nome="editar" />
+                    </button>
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir a chave Pix da ' + nomesCobranca[chave.cobranca]" (click)="excluir(chave)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!erroLista()) {
+      <p class="vazio">Nenhuma chave Pix cadastrada.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>{{ editando() ? 'Editar chave Pix' : 'Nova chave Pix' }}</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+    @if (salvo()) {
+      <div class="aviso aviso--sucesso">Chave Pix salva.</div>
+    }
+
+    @if (!editando() && !cobrancasLivres().length) {
+      <p class="dica">A cobrança do mês e a internet já têm chave. Para trocar, clique no lápis da chave na lista.</p>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="salvar()">
+        <div class="campo">
+          <label for="pix_cobranca">Cobrança</label>
+          <select id="pix_cobranca" formControlName="cobranca">
+            @for (opcao of opcoesCobranca(); track opcao) {
+              <option [value]="opcao">{{ nomesCobranca[opcao] }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="pix_tipo">Tipo da chave</label>
+          <select id="pix_tipo" formControlName="tipo">
+            <option value="" disabled>Escolha</option>
+            @for (tipo of tipos; track tipo.valor) {
+              <option [value]="tipo.valor">{{ tipo.nome }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="pix_chave">Chave</label>
+          <input type="text" id="pix_chave" formControlName="chave" maxlength="100" autocomplete="off" spellcheck="false"
+                 [attr.placeholder]="exemplo()">
+        </div>
+
+        <div class="campo">
+          <label for="pix_nome">Nome de quem recebe</label>
+          <input type="text" id="pix_nome" formControlName="nome" maxlength="100" autocomplete="off"
+                 placeholder="Como aparece no banco na hora de pagar">
+        </div>
+
+        @if (form.controls.tipo.value === 'cpf') {
+          <p class="dica">Atenção: o CPF fica visível para todos(as) os(as) Moradores(as). Se preferir, use e-mail, celular ou chave aleatória.</p>
+        }
+
+        <div class="botoes">
+          <button type="submit" class="botao" [disabled]="salvando()">Salvar</button>
+          @if (editando()) {
+            <button type="button" class="botao botao--contorno" (click)="cancelar()">Cancelar</button>
+          }
+        </div>
+      </form>
+    }
+  </section>
+</div>

@@ -13,6 +13,15 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
           <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
         </svg>
       }
+      @case ('calendario') {
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M3 10h18" />
+          <path d="M8 3v4" />
+          <path d="M16 3v4" />
+        </svg>
+      }
       @case ('raio') {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -68,5 +77,5 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styles: `:host { display: contents; }`,
 })
 export class Icone {
-  readonly nome = input.required<'editar' | 'excluir' | 'raio' | 'documento' | 'casa' | 'wifi' | 'baixar'>();
+  readonly nome = input.required<'editar' | 'excluir' | 'calendario' | 'raio' | 'documento' | 'casa' | 'wifi' | 'baixar'>();
 }

@@ -10,6 +10,67 @@
   <div class="aviso aviso--erro">{{ erroLista() }}</div>
 }
 
+<!-- ===== Água aguardando aprovação (enviada pela automação) ===== -->
+@for (pendente of aguaPendente(); track pendente.id) {
+  <section class="cartao cartao--destaque">
+    <h2>Conta de água aguardando aprovação</h2>
+    <p>
+      @if (pendente.referencia_fatura) {
+        Fatura da CORSAN de <strong>{{ pendente.referencia_fatura | mesBr }}</strong> →
+      }
+      entra na cobrança de <strong>{{ pendente.referencia | mesBr }}</strong>,
+      que vence em {{ vencimentoPadrao(pendente.referencia) | dataBr }}.
+    </p>
+    <div class="leitura-agua">
+      <ul class="leitura-agua__valores">
+        <li>Total <strong>{{ pendente.total | reais }}</strong></li>
+        <li>Serviço básico <strong>{{ pendente.taxa | reais }}</strong></li>
+        <li>Vencimento da CORSAN <strong>{{ pendente.vencimento | dataBr }}</strong></li>
+      </ul>
+      @for (aviso of pendente.leitura.avisos; track aviso) {
+        <div class="aviso aviso--erro">{{ aviso }}</div>
+      }
+      @if (pendente.leitura.divisao.length) {
+        <p class="dica">
+          Divisão com os moradores de hoje: serviço básico dividido por {{ pendente.leitura.apartamentos_taxa }} apartamentos,
+          consumo ({{ pendente.total - pendente.taxa | reais }}) dividido por {{ pendente.leitura.total_moradores | numeroBr }} moradores.
+        </p>
+        <div class="tabela-rolagem">
+          <table class="tabela-compacta">
+            <thead>
+              <tr><th>Apto</th><th>Pessoas</th><th>Taxa</th><th>Consumo</th><th>Valor</th></tr>
+            </thead>
+            <tbody>
+              @for (parte of pendente.leitura.divisao; track parte.apartamento_numero) {
+                <tr>
+                  <td><strong>{{ parte.apartamento_numero }}</strong></td>
+                  <td>{{ parte.qtd_moradores | numeroBr }}</td>
+                  <td>{{ parte.taxa | reais }}</td>
+                  <td>{{ parte.consumo | reais }}</td>
+                  <td><strong>{{ parte.valor | reais }}</strong></td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr><td colspan="4"><strong>Soma</strong></td><td><strong>{{ pendente.leitura.soma | reais }}</strong></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </div>
+    <div class="botoes acoes-agua">
+      <button type="button" class="botao" [disabled]="decidindoAgua() !== null" (click)="aprovarAgua(pendente)">
+        {{ decidindoAgua() === pendente.id ? 'Aguarde…' : 'Aprovar' }}
+      </button>
+      <button type="button" class="botao botao--contorno botao--perigo" [disabled]="decidindoAgua() !== null" (click)="descartarAgua(pendente)">
+        Descartar
+      </button>
+      <a class="link-botao" [href]="api.enderecoDoPdfPendente(pendente.id)" target="_blank" rel="noopener">Ver o PDF</a>
+    </div>
+    <p class="dica">Até você aprovar, esta água não aparece nas cobranças nem para os moradores.</p>
+  </section>
+}
+
 <!-- ===== Resumo do mês ===== -->
 <section class="cartao">
   <div class="resumo-topo">
@@ -28,7 +89,7 @@
   @if (resumo().linhas.length) {
     <p class="dica">
       Vencimento da cobrança do mês: <strong>{{ vencimentoDoMes() | dataBr }}</strong>.
-      A cobrança do mês é sem os centavos (arredondada para baixo).
+      A cobrança do mês é o valor exato, com os centavos.
       @if (!mesTemAgua()) {
         <span class="texto-alerta">A água deste mês ainda não foi lançada.</span>
       }
@@ -47,6 +108,7 @@
             <th>Cobrança do mês</th>
             <th>Pagamento</th>
             <th>Internet</th>
+            <th>Total</th>
           </tr>
         </thead>
         <tbody>
@@ -97,6 +159,10 @@
                     <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarMes(linha)">
                       {{ linha.abertoMes ? 'Marcar paga' : 'Desfazer' }}
                     </button>
+                    @if (linha.abertoMes) {
+                      <app-pagar-com-data [rotulo]="'Marcar paga a cobrança do apto ' + linha.numero + ' escolhendo a data'"
+                                          (data)="marcarMes(linha, $event)" />
+                    }
                   </div>
                 }
               </td>
@@ -112,11 +178,16 @@
                     <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarInternet(internet)">
                       {{ internet.paga ? 'Desfazer' : 'Marcar paga' }}
                     </button>
+                    @if (!internet.paga) {
+                      <app-pagar-com-data [rotulo]="'Marcar paga a internet do apto ' + internet.apartamento_numero + ' escolhendo a data'"
+                                          (data)="marcarInternet(internet, $event)" />
+                    }
                   </div>
                 } @else {
                   <span class="dica">–</span>
                 }
               </td>
+              <td data-rotulo="Total" class="valor-contas"><strong>{{ totalComInternet(linha) | reais }}</strong></td>
             </tr>
           }
         </tbody>
@@ -139,6 +210,7 @@
                 <div class="dica">falta {{ resumo().abertoInternet | reais }}</div>
               }
             </td>
+            <td data-rotulo="Total" class="valor-contas"><strong>{{ totalGeral() | reais }}</strong></td>
           </tr>
         </tfoot>
       </table>
@@ -235,6 +307,8 @@
         Escolha o mês da cobrança: ela vence no dia 5 do próprio mês (a de dezembro vence em 05/12).
         Cria a cobrança do mês de cada apartamento (aluguel, condomínio e IPTU) e a internet, separada,
         com os valores cadastrados em Apartamentos. Clicar de novo no mesmo mês não duplica nada.
+        Se gerou com algum valor errado, corrija em Apartamentos e use "Gerar de novo": as cobranças
+        do mesmo mês são conferidas e atualizadas.
       </p>
 
       @if (erroGerar()) {
@@ -260,6 +334,9 @@
           <button type="submit" class="botao" [disabled]="gerando()">
             {{ gerando() ? 'Gerando...' : 'Gerar cobranças' }}
           </button>
+          <button type="button" class="botao botao--contorno" [disabled]="gerando()" (click)="refazerMes()">
+            Gerar de novo
+          </button>
         </div>
       </form>
     </section>
@@ -284,6 +361,7 @@
           <label for="agua_arquivo">PDF da conta de água</label>
           <input type="file" id="agua_arquivo" accept="application/pdf,.pdf" #campoAgua (change)="escolherArquivoAgua($event)">
           <div class="dica">Até 1 MB (demonstração).</div>
+          <div class="dica">Até 10 MB.</div>
         </div>
 
         @if (lendoAgua()) {

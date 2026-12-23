@@ -116,9 +116,13 @@ só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 1. **Luz:** baixa as contas do mês, confere se estão pagas e manda tudo ao ImovelConta (os PDFs e
    a situação de cada uma), com o Chrome aberto uma vez só. Pode rodar o mesmo mês de novo, uns
    dias depois: o que já foi baixado não é baixado outra vez; ele só confere e envia;
-2. **Água:** baixa a conta, lança no ImovelConta (mostra a divisão e pede confirmação; a fatura
-   de novembro entra na cobrança de dezembro) e manda a situação;
-3. abre a pasta das contas;
+2. **Luz de um apartamento:** pergunta o apartamento e o mês, confere na RGE se a conta está
+   paga e atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar
+   lançada). Se o mês não estiver na UC atual, procura na UC anterior do cadastro;
+3. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
+   **aguardando a sua aprovação** em Contas do mês (a fatura de novembro entra na cobrança de
+   dezembro). Ela só entra nas cobranças quando você clicar em Aprovar. Depois manda a situação;
+4. abre a pasta das contas;
 0. sai.
 
 Ele usa o Python do projeto (`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
