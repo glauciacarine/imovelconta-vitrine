@@ -182,6 +182,7 @@ def criar(dados: esquemas.ApartamentoEntrada, db: Session = Depends(get_db)):
         instalacao_rge_anterior=anterior,
         qtd_moradores=quantidade,
         ativo=dados.ativo,
+        outros_moradores=(dados.outros_moradores or "").strip()[:300] or None,
     )
     _gravar_valores_mensais(apartamento, dados)
     # Aluguel do apartamento novo: vira a primeira linha do histórico
@@ -231,6 +232,8 @@ def atualizar(apartamento_id: int, dados: esquemas.ApartamentoEntrada, db: Sessi
     apartamento.instalacao_rge_anterior = anterior
     apartamento.qtd_moradores = quantidade
     apartamento.ativo = dados.ativo
+    if dados.outros_moradores is not None:
+        apartamento.outros_moradores = dados.outros_moradores.strip()[:300] or None
     _gravar_valores_mensais(apartamento, dados)
     db.commit()
     return apartamento

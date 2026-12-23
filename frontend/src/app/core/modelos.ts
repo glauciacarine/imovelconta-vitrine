@@ -58,6 +58,7 @@ export interface Apartamento {
   numero: string;
   descricao: string | null;
   qtd_moradores: number | null;
+  outros_moradores?: string | null; // quem mora junto e não tem acesso ao site
   instalacao_rge: string | null;
   instalacao_rge_anterior?: string | null; // UC de antes da troca
   ativo: boolean;

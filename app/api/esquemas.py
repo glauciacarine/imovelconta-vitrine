@@ -92,6 +92,7 @@ class Apartamento(Esquema):
     numero: str
     descricao: str | None
     qtd_moradores: float | None
+    outros_moradores: str | None = None  # quem mora junto e não tem acesso ao site
     instalacao_rge: str | None
     instalacao_rge_anterior: str | None = None
     ativo: bool
@@ -137,6 +138,7 @@ class ApartamentoEntrada(BaseModel):
     instalacao_rge: str | None = None
     instalacao_rge_anterior: str | None = None  # não enviado = mantém; vazio = apaga
     qtd_moradores: float | str | None = None  # aceita 1,5
+    outros_moradores: str | None = None  # não enviado = mantém
     ativo: bool = True
     divide_taxa_agua: bool | None = None  # não enviado = mantém o atual
     # Valores mensais. Não enviado (None) = mantém o atual; texto vazio = não cobra.

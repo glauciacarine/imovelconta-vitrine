@@ -27,6 +27,10 @@ def get_db():
 
 def atualizar_banco():
     """Acrescenta colunas novas em bancos criados antes delas existirem."""
+    # Apartamento: outros moradores (sem acesso ao site), só os nomes
+    if "outros_moradores" not in {c["name"] for c in inspect(engine).get_columns("apartamentos")}:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN outros_moradores VARCHAR(300)"))
     # Chaves Pix que chegaram a ser cadastradas no Prédio passam para a lista de chaves
     # (sem tipo e sem nome: a administração completa em Cobranças → Pix)
     colunas = {coluna["name"] for coluna in inspect(engine).get_columns("predio")}
