@@ -27,6 +27,14 @@ def get_db():
 
 def atualizar_banco():
     """Acrescenta colunas novas em bancos criados antes delas existirem."""
+    # Água aguardando aprovação: a situação na CORSAN fica guardada até a conta ser aprovada
+    if "agua_pendente" in inspect(engine).get_table_names():
+        colunas = {c["name"] for c in inspect(engine).get_columns("agua_pendente")}
+        for coluna, tipo in (("situacao", "VARCHAR(10)"), ("situacao_vencimento", "DATE"),
+                             ("situacao_paga_em", "DATE"), ("situacao_conferida_em", "DATETIME")):
+            if coluna not in colunas:
+                with engine.begin() as conexao:
+                    conexao.execute(text(f"ALTER TABLE agua_pendente ADD COLUMN {coluna} {tipo}"))
     if "master" not in {c["name"] for c in inspect(engine).get_columns("usuarios")}:
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE usuarios ADD COLUMN master BOOLEAN NOT NULL DEFAULT 0"))

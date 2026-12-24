@@ -329,6 +329,11 @@ class AguaPendente(Base):
     vencimento: Mapped[date | None] = mapped_column(Date, nullable=True)
     arquivo: Mapped[str] = mapped_column(String(64), nullable=False)
     nome_original: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Situação na CORSAN, se a automação conferiu antes da aprovação (passa para a conta ao aprovar)
+    situacao: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    situacao_vencimento: Mapped[date | None] = mapped_column(Date, nullable=True)
+    situacao_paga_em: Mapped[date | None] = mapped_column(Date, nullable=True)
+    situacao_conferida_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 

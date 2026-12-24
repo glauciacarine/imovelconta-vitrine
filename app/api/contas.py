@@ -451,6 +451,11 @@ def aprovar_agua(pendente_id: int, db: Session = Depends(get_db)):
         taxa_servico_centavos=pendente.taxa_servico_centavos,
         arquivo=pendente.arquivo,  # o PDF passa a ser da conta
         nome_original=pendente.nome_original,
+        # a situação na CORSAN, se a automação já conferiu antes da aprovação
+        situacao=pendente.situacao,
+        situacao_vencimento=pendente.situacao_vencimento,
+        situacao_paga_em=pendente.situacao_paga_em,
+        situacao_conferida_em=pendente.situacao_conferida_em,
     )
     for apto, parte_taxa, consumo in divisao:
         conta.cobrancas.append(
@@ -641,6 +646,17 @@ def registrar_situacao(dados: esquemas.SituacaoConta, db: Session = Depends(get_
         )
     elif dados.tipo == "agua":
         conta = db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == mes_seguinte(referencia)).first()
+        if conta is None:
+            # Ainda aguardando a aprovação: a situação fica guardada e passa para a conta ao aprovar
+            pendente = db.query(AguaPendente).filter(AguaPendente.referencia == mes_seguinte(referencia)).first()
+            if pendente is not None:
+                pendente.situacao = situacao
+                if dados.vencimento is not None:
+                    pendente.situacao_vencimento = dados.vencimento
+                pendente.situacao_paga_em = dados.paga_em if situacao == "paga" else None
+                pendente.situacao_conferida_em = datetime.now()
+                db.commit()
+                return {"apartamento_numero": None, "situacao": situacao}
     else:
         erro("Tipo inválido. Use energia ou agua.")
     if conta is None:

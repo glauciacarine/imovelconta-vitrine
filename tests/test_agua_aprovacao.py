@@ -101,3 +101,21 @@ def test_pdf_danificado_nao_quebra_a_lista(db, tmp_path, monkeypatch):
     monkeypatch.setattr(contas, "extrair_texto", lambda conteudo, layout=False: ("", "o PDF está danificado"))
     lista = contas.listar_agua_pendente(db)
     assert len(lista) == 1 and "danificado" in lista[0]["leitura"]["avisos"][0]
+
+
+def test_situacao_da_corsan_antes_da_aprovacao_passa_para_a_conta(db):
+    """A automação manda a situação logo depois de mandar a conta para aprovar: não pode se perder."""
+    from datetime import date
+
+    from app.api import esquemas
+    mandar(db)
+    # fatura de 11/2026 → cobrança de 12/2026, ainda aguardando aprovação
+    resposta = contas.registrar_situacao(esquemas.SituacaoConta(tipo="agua", referencia="2026-11", situacao="paga",
+                                                                paga_em=date(2026, 12, 10)), db)
+    assert resposta["situacao"] == "paga"
+    pendente = db.query(AguaPendente).one()
+    assert pendente.situacao == "paga" and pendente.situacao_conferida_em is not None
+    contas.aprovar_agua(pendente.id, db)
+    conta = db.query(Conta).one()
+    assert conta.situacao == "paga" and conta.situacao_paga_em == date(2026, 12, 10)
+    assert conta.situacao_conferida_em is not None  # não aparece mais "Não conferida"
