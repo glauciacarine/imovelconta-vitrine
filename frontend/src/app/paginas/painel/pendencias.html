@@ -110,7 +110,7 @@
                 <td data-rotulo="Cobrança">{{ item.total | reais }}</td>
                 <td data-rotulo="Falta"><strong>{{ item.falta | reais }}</strong></td>
                 <td data-rotulo="Vencimento">
-                  {{ item.vencimento | dataBr }}
+                  {{ item.vencimento ? 'até ' + (item.vencimento | dataBr) : '' }}
                   @if (item.vencida) {
                     <span class="etiqueta etiqueta--erro">Vencida</span>
                   }
@@ -180,7 +180,7 @@
                 <td data-rotulo="Apto"><strong>{{ item.cobranca.apartamento_numero }}</strong></td>
                 <td data-rotulo="Valor">{{ item.cobranca.valor | reais }}</td>
                 <td data-rotulo="Vencimento">
-                  {{ item.vencimento | dataBr }}
+                  {{ item.vencimento ? 'até ' + (item.vencimento | dataBr) : '' }}
                   @if (item.vencida) {
                     <span class="etiqueta etiqueta--erro">Vencida</span>
                   }

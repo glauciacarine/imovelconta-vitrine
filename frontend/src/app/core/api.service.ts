@@ -387,6 +387,11 @@ export class ApiService {
     return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga, paga_em: paga ? pagaEm : null });
   }
 
+  /** Ajuste à mão do valor de um apartamento numa conta ("77,59"). */
+  alterarValorCobranca(cobrancaId: number, valor: string): Observable<Conta> {
+    return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/valor`, { valor });
+  }
+
   excluirConta(id: number): Observable<unknown> {
     return this.http.delete(`${this.contas}/${id}`);
   }

@@ -396,6 +396,11 @@ class MarcarPaga(BaseModel):
     paga_em: date | None = None  # opcional: o dia em que foi pago (vazio = paga, sem data)
 
 
+class AlterarValor(BaseModel):
+    """Valor novo de uma cobrança, digitado à mão: "77,59" (0 pode)."""
+    valor: str
+
+
 class MarcarMesPago(BaseModel):
     """Marca (ou desmarca) a cobrança do mês inteira de um apartamento."""
     referencia: str  # "AAAA-MM"

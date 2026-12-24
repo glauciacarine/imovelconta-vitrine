@@ -88,7 +88,7 @@
 
   @if (resumo().linhas.length) {
     <p class="dica">
-      Vencimento da cobrança do mês: <strong>{{ vencimentoDoMes() | dataBr }}</strong>.
+      Vencimento da cobrança do mês: <strong>até {{ vencimentoDoMes() | dataBr }}</strong>.
       A cobrança do mês é o valor exato, com os centavos.
       @if (!mesTemAgua()) {
         <span class="texto-alerta">A água deste mês ainda não foi lançada.</span>
@@ -124,16 +124,23 @@
                 }
               </td>
               <td data-rotulo="Pessoas">{{ linha.pessoas | numeroBr }}</td>
-              <td data-rotulo="Aluguel" class="valor-contas">{{ linha.valores.aluguel | reais }}</td>
-              <td data-rotulo="Água" class="valor-contas">
-                @if (linha.valores.agua !== undefined) {
-                  {{ linha.valores.agua | reais }}
-                } @else {
-                  <span class="dica">–</span>
-                }
-              </td>
-              <td data-rotulo="Cond." class="valor-contas">{{ linha.valores.condominio | reais }}</td>
-              <td data-rotulo="IPTU" class="valor-contas">{{ linha.valores.iptu | reais }}</td>
+              @for (coluna of colunasMes; track coluna) {
+                <td [attr.data-rotulo]="rotuloColuna[coluna]" class="valor-contas">
+                  @if (editando() === linha.apartamentoId + ':' + coluna) {
+                    <ng-container *ngTemplateOutlet="campoValor; context: { linha, coluna, valor: linha.valores[coluna] }" />
+                  } @else if (linha.valores[coluna] === undefined) {
+                    @if (coluna === 'agua') {
+                      <span class="dica">–</span>
+                    }
+                  } @else if (cobrancaDaCelula(linha, coluna)) {
+                    <button type="button" class="valor-editavel" (click)="editarValor(linha, coluna)"
+                            [attr.aria-label]="'Alterar ' + rotuloColuna[coluna] + ' do apto ' + linha.numero"
+                            title="Clique para alterar o valor">{{ linha.valores[coluna] | reais }}</button>
+                  } @else {
+                    {{ linha.valores[coluna] | reais }}
+                  }
+                </td>
+              }
               <td data-rotulo="Cobrança do mês" class="valor-contas"><strong>{{ linha.totalMes | reais }}</strong></td>
               <td data-rotulo="Pagamento">
                 @if (linha.motivoFora === 'vazio') {
@@ -169,7 +176,13 @@
               <td data-rotulo="Internet">
                 @if (linha.internet; as internet) {
                   <div class="pagamento">
-                    <span class="valor-contas">{{ internet.valor | reais }}</span>
+                    @if (editando() === linha.apartamentoId + ':internet') {
+                      <ng-container *ngTemplateOutlet="campoValor; context: { linha, coluna: 'internet', valor: internet.valor }" />
+                    } @else {
+                      <button type="button" class="valor-editavel valor-contas" (click)="editarValor(linha, 'internet')"
+                              [attr.aria-label]="'Alterar internet do apto ' + linha.numero"
+                              title="Clique para alterar o valor">{{ internet.valor | reais }}</button>
+                    }
                     @if (internet.paga) {
                       <span class="etiqueta etiqueta--sucesso">Paga</span>
                     } @else {
@@ -561,3 +574,19 @@
     </section>
   </div>
 </div>
+
+<!-- Campo para alterar um valor à mão (Enter salva, Esc cancela) -->
+<ng-template #campoValor let-linha="linha" let-coluna="coluna" let-valor="valor">
+  <div class="editar-valor">
+    <input #campo id="valor-editando" type="text" inputmode="decimal" class="campo-valor"
+           [value]="valorParaEditar(valor)" [attr.aria-label]="'Novo valor do apto ' + linha.numero"
+           (keydown.enter)="salvarValor(linha, coluna, campo)" (keydown.escape)="editando.set(null)">
+    <div class="editar-valor__botoes">
+      <button type="button" class="botao botao--pequeno" [disabled]="salvandoValor()" (click)="salvarValor(linha, coluna, campo)">Salvar</button>
+      <button type="button" class="botao botao--pequeno botao--contorno" (click)="editando.set(null)">Cancelar</button>
+    </div>
+    @if (erroValor()) {
+      <div class="texto-erro">{{ erroValor() }}</div>
+    }
+  </div>
+</ng-template>

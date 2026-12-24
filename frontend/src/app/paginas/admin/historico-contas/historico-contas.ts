@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { Icone } from '../../../compartilhado/icone';
 import { SeloSituacao } from '../../../compartilhado/selo-situacao';
 import { ApiService } from '../../../core/api.service';
-import { mesDeHoje } from '../../../core/cobranca';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../../core/formatos';
 import { HistoricoDeContas, LinhaHistoricoContas } from '../../../core/modelos';
@@ -22,7 +21,7 @@ function mesAnteriorA(referencia: string): string {
 /**
  * Histórico de contas na visão da administração: as cobranças do mês, a internet e as
  * contas de luz de todos os apartamentos, como a moradora vê as dela. Filtra por mês,
- * apartamento e morador(a); os filtros se combinam. Abre no mês de hoje.
+ * apartamento e morador(a); os filtros se combinam. Abre com todos os meses.
  */
 @Component({
   selector: 'app-historico-contas',
@@ -73,8 +72,7 @@ export class HistoricoContas implements OnInit {
     this.filtroMorador.set(morador > 0 ? morador : null);
     const aba = this.aba();
     if (aba === 'luz' || aba === 'agua') this.abaAtual.set(aba);
-    // Sem nenhum filtro no endereço, abre no mês de hoje
-    this.filtroMes.set(this.mes() ?? (apto > 0 || morador > 0 ? '' : mesDeHoje()));
+    this.filtroMes.set(this.mes() ?? ''); // abre com todos os meses
     this.carregar();
   }
 
@@ -120,7 +118,7 @@ export class HistoricoContas implements OnInit {
   }
 
   protected limpar(): void {
-    this.filtroMes.set(mesDeHoje());
+    this.filtroMes.set('');
     this.filtroApto.set(null);
     this.filtroMorador.set(null);
     this.carregar();

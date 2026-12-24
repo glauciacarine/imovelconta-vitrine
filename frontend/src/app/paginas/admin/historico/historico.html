@@ -259,7 +259,7 @@
                 <tr>
                   <td [attr.data-rotulo]="linhasPorMes() ? 'Mês' : 'Apto'">{{ linhasPorMes() ? (d.rotulo | mesBr) : d.rotulo }}</td>
                   <td data-rotulo="Conta">{{ d.conta }}</td>
-                  <td data-rotulo="Vencimento">{{ d.vencimento | dataBr }}</td>
+                  <td data-rotulo="Vencimento">{{ d.vencimento ? 'até ' + (d.vencimento | dataBr) : '–' }}</td>
                   <td data-rotulo="Valor">{{ d.valor | reais }}</td>
                   <td data-rotulo="Situação">
                     @switch (d.situacao) {

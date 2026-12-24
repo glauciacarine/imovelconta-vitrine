@@ -301,7 +301,7 @@
                     <strong>{{ linha.valor | reais }}</strong>
                   }
                 </td>
-                <td data-rotulo="Vencimento">{{ linha.vencimento ? (linha.vencimento | dataBr) : '–' }}</td>
+                <td data-rotulo="Vencimento">{{ linha.vencimento ? (linha.luz ? '' : 'até ') + (linha.vencimento | dataBr) : '–' }}</td>
                 <td data-rotulo="Situação">
                   @if (linha.luz; as luz) {
                     @if (luz.situacao) {

@@ -359,7 +359,7 @@ export function gerarCsv(
     linhas.push([
       formatarRotulo(d.rotulo),
       d.conta,
-      dataBr(d.vencimento),
+      d.vencimento ? 'até ' + dataBr(d.vencimento) : '',
       numeroExcel(d.valor),
       NOME_SITUACAO[d.situacao],
       dataBr(d.pagaEm),

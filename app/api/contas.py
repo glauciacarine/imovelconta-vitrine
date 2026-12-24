@@ -867,6 +867,33 @@ def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depe
     return em_resposta(cobranca.conta)
 
 
+@router.post("/cobrancas/{cobranca_id}/valor", response_model=esquemas.Conta)
+def alterar_valor(cobranca_id: int, dados: esquemas.AlterarValor, db: Session = Depends(get_db)):
+    """Ajuste à mão do valor de um apartamento (aluguel, água, condomínio, IPTU ou internet).
+
+    Só muda a parte daquele apartamento: as dos outros continuam iguais. Na água, o total da
+    fatura da CORSAN continua o da conta; nas outras contas, o total passa a ser a soma das partes.
+    """
+    cobranca = db.get(Cobranca, cobranca_id)
+    if cobranca is None:
+        erro("Cobrança não encontrada.", 404)
+    texto = str(dados.valor or "").strip().replace("R$", "").replace(" ", "")
+    if texto and set(texto.replace(",", "").replace(".", "")) == {"0"}:
+        centavos = 0
+    else:
+        centavos, mensagem = ler_valor_em_centavos(texto)
+        if mensagem:
+            erro(mensagem)
+    cobranca.valor_centavos = centavos
+    if cobranca.taxa_centavos and cobranca.taxa_centavos > centavos:
+        cobranca.taxa_centavos = centavos  # a taxa nunca passa do valor
+    conta = cobranca.conta
+    if conta.tipo != "agua":
+        conta.valor_total_centavos = sum(c.valor_centavos for c in conta.cobrancas)
+    db.commit()
+    return em_resposta(conta)
+
+
 @router.post("/mes/paga", response_model=list[esquemas.Conta])
 def marcar_mes_pago(dados: esquemas.MarcarMesPago, db: Session = Depends(get_db)):
     """Cobrança única do mês: aluguel, água, condomínio e IPTU são pagos juntos.

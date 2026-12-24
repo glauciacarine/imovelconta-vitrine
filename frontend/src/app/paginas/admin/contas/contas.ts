@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,6 +30,7 @@ interface LinhaResumo {
   ativo: boolean;
   pessoas: number | null;
   valores: Partial<Record<ColunaMes, number>>;
+  cobrancas: Partial<Record<ColunaMes, Cobranca[]>>; // para ajustar o valor à mão
   somaMes: number; // aluguel + água + condomínio + IPTU, com centavos
   totalMes: number; // a cobrança única: a soma exata, com os centavos
   pagoMes: number;
@@ -78,7 +80,7 @@ function somar(a: number, b: number): number {
 @Component({
   selector: 'app-contas',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe, PagarComData],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe, PagarComData],
   templateUrl: './contas.html',
 })
 export class Contas implements OnInit {
@@ -186,6 +188,7 @@ export class Contas implements OnInit {
             ativo: apto?.ativo ?? true,
             pessoas: apto?.qtd_moradores ?? null,
             valores: {},
+            cobrancas: {},
             somaMes: 0,
             totalMes: 0,
             pagoMes: 0,
@@ -205,6 +208,7 @@ export class Contas implements OnInit {
         } else if (TIPOS_COBRANCA_DO_MES.includes(conta.tipo)) {
           const coluna = conta.tipo as ColunaMes;
           linha.valores[coluna] = somar(linha.valores[coluna] ?? 0, cobranca.valor);
+          (linha.cobrancas[coluna] ??= []).push(cobranca);
           linha.somaMes = somar(linha.somaMes, cobranca.valor);
           if (cobranca.paga) linha.pagoMes = somar(linha.pagoMes, cobranca.valor);
           if (cobranca.paga_em && (!linha.pagoEm || cobranca.paga_em > linha.pagoEm)) linha.pagoEm = cobranca.paga_em;
@@ -293,6 +297,50 @@ export class Contas implements OnInit {
         this.dialogo.sucesso(pagar ? `Apto ${linha.numero}: cobrança do mês paga` : `Apto ${linha.numero}: pagamento desfeito`);
       },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
+
+  // ---------- Ajustar um valor à mão ----------
+
+  /** A célula sendo alterada: "12:agua", "12:internet"... */
+  protected readonly editando = signal<string | null>(null);
+  protected readonly salvandoValor = signal(false);
+  protected readonly erroValor = signal('');
+
+  /** A cobrança de uma célula: só dá para alterar quando é uma só (o normal). */
+  cobrancaDaCelula(linha: LinhaResumo, coluna: ColunaMes | 'internet'): Cobranca | null {
+    if (coluna === 'internet') return linha.internet;
+    const lista = linha.cobrancas[coluna] ?? [];
+    return lista.length === 1 ? lista[0] : null;
+  }
+
+  editarValor(linha: LinhaResumo, coluna: ColunaMes | 'internet'): void {
+    if (!this.cobrancaDaCelula(linha, coluna)) return;
+    this.erroValor.set('');
+    this.editando.set(`${linha.apartamentoId}:${coluna}`);
+    setTimeout(() => (document.getElementById('valor-editando') as HTMLInputElement | null)?.select());
+  }
+
+  valorParaEditar(valor: number | undefined): string {
+    return (valor ?? 0).toFixed(2).replace('.', ',');
+  }
+
+  salvarValor(linha: LinhaResumo, coluna: ColunaMes | 'internet', campo: HTMLInputElement): void {
+    const cobranca = this.cobrancaDaCelula(linha, coluna);
+    if (!cobranca || this.salvandoValor()) return;
+    const nome = coluna === 'internet' ? 'Internet' : this.rotuloColuna[coluna];
+    this.salvandoValor.set(true);
+    this.api.alterarValorCobranca(cobranca.id, campo.value).subscribe({
+      next: (atualizada) => {
+        this.incluirContas([atualizada]);
+        this.editando.set(null);
+        this.salvandoValor.set(false);
+        this.dialogo.sucesso(`Apto ${linha.numero}: ${nome} alterado`);
+      },
+      error: (erro) => {
+        this.salvandoValor.set(false);
+        this.erroValor.set(mensagemDeErro(erro));
+      },
     });
   }
 
