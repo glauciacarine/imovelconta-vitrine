@@ -9,7 +9,7 @@ import { acessoEncerrado, dataDeHoje } from '../../../core/cobranca';
 import { ApiService } from '../../../core/api.service';
 import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
-import { DataBrPipe, DataHoraPipe, NomesPipe, NumeroBrPipe } from '../../../core/formatos';
+import { DataBrPipe, DataHoraPipe, NumeroBrPipe } from '../../../core/formatos';
 import { Apartamento, Morador, PedidoDeSenha } from '../../../core/modelos';
 import { PedidosSenhaService } from '../../../core/pedidos-senha.service';
 import { Ordenacao, Valor, ordenarLista } from '../../../core/ordenacao';
@@ -22,7 +22,7 @@ const PADRAO_LOGIN = /^[a-z0-9._-]{3,30}$/;
 @Component({
   selector: 'app-moradores',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, SenhaGerada, DataBrPipe, DataHoraPipe, NumeroBrPipe, NomesPipe],
+  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, SenhaGerada, DataBrPipe, DataHoraPipe, NumeroBrPipe],
   templateUrl: './moradores.html',
 })
 export class Moradores implements OnInit {

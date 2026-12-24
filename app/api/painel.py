@@ -97,6 +97,11 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
         )
         if mesmo_morador(usuario.nome, c.morador_nome) and no_periodo(c.apartamento_id, c.conta.referencia)
     ]
+    # Um mês só aparece para a moradora depois que o aluguel dele foi lançado: antes disso o mês
+    # ainda está sendo montado (ex.: a água chegou primeiro) e fica só com a administração.
+    todas_as_cobrancas = cobrancas  # para saber desde quando ela mora lá (luz)
+    com_aluguel = {(c.apartamento_id, c.conta.referencia) for c in cobrancas if c.conta.tipo == "aluguel"}
+    cobrancas = [c for c in cobrancas if (c.apartamento_id, c.conta.referencia) in com_aluguel]
     contas = [
         {
             "id": c.id,
@@ -121,7 +126,7 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     # Luz: só os PDFs do(s) apartamento(s) da pessoa, para ver e baixar. Só a partir de
     # quando ela mora lá (o mês da data de chegada ou a primeira cobrança com o nome dela,
     # o que vier antes): as contas de luz de quem morava antes não aparecem.
-    inicio = inicio_da_moradia(usuario, [c for c in cobrancas if c.apartamento_id in ids])
+    inicio = inicio_da_moradia(usuario, [c for c in todas_as_cobrancas if c.apartamento_id in ids])
     luz = (
         db.query(Conta)
         .filter(Conta.tipo == "energia", Conta.apartamento_id.in_(list(periodos)))
