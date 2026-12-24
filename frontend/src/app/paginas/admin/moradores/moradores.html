@@ -147,7 +147,7 @@
                 }
                 <td>
                   <div class="acoes">
-                    @if (!morador.administrador && morador.data_saida && morador.principal) {
+                    @if (!morador.administrador && morador.data_saida) {
                       <a [routerLink]="['/admin/moradores', morador.id, 'acerto']"
                          class="botao botao--pequeno botao--contorno"
                          [attr.aria-label]="'Acerto de saída de ' + morador.nome">Acerto</a>

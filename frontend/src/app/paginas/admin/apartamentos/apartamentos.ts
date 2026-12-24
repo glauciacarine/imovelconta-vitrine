@@ -8,7 +8,7 @@ import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
 import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
-import { DataBrPipe, NumeroBrPipe, ReaisPipe, NomesPipe } from '../../../core/formatos';
+import { DataBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento, ApartamentoDetalhe, Item } from '../../../core/modelos';
 import { Ordenacao, Valor } from '../../../core/ordenacao';
 
@@ -50,7 +50,7 @@ function totalMensal(a: Apartamento): number | null {
 @Component({
   selector: 'app-apartamentos',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, DataBrPipe, NumeroBrPipe, ReaisPipe, NomesPipe],
+  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, DataBrPipe, NumeroBrPipe, ReaisPipe],
   templateUrl: './apartamentos.html',
 })
 export class Apartamentos implements OnInit {

@@ -265,15 +265,31 @@ class AreaCorsan:
                 melhor, tamanho = bloco, len(texto)
         return melhor
 
-    def _abrir_historico(self) -> None:
-        p = self.pagina
-        botao = p.get_by_role("button", name=re.compile(r"HIST[ÓO]RICO", re.I)).locator("visible=true")
+    def _rotulos_visiveis(self) -> str:
+        """Os nomes dos botões, links e abas que estão na tela (sem números, para não mostrar dados)."""
         try:
-            botao.first.wait_for(timeout=15000)
-        except Exception:  # pode estar só como link ("Veja seu histórico de faturas")
-            botao = p.get_by_text(re.compile(r"hist[óo]rico", re.I)).locator("visible=true")
-            botao.first.wait_for(timeout=25000)
-        botao.first.click()
+            textos = self.pagina.locator("button, a, [role=tab], [role=button]").evaluate_all(
+                "els => els.filter(e => e.offsetParent !== null).map(e => (e.innerText || '').trim())")
+        except Exception:
+            return "(não consegui ler)"
+        vistos = []
+        for texto in textos:
+            texto = " ".join(texto.split())
+            if texto and len(texto) <= 40 and not re.search(r"\d", texto) and texto not in vistos:
+                vistos.append(texto)
+        return " | ".join(vistos) or "(nenhum)"
+
+    def _abrir_historico(self) -> None:
+        """Abre o histórico de faturas (onde ficam as pagas). O nome do botão muda conforme a página."""
+        p = self.pagina
+        nome = re.compile(r"hist[óo]rico|faturas pagas|faturas anteriores|todas as faturas|ver faturas", re.I)
+        alvo = p.locator("button, a, [role=tab], [role=button]").filter(has_text=nome).locator("visible=true")
+        try:
+            alvo.first.wait_for(timeout=40000)
+        except Exception:
+            print(f"  Botões que vi na página da CORSAN: {self._rotulos_visiveis()}")
+            raise RuntimeError("não achei o botão do histórico de faturas na página da CORSAN")
+        alvo.first.click()
         p.locator("p-card").first.wait_for(timeout=40000)
         p.wait_for_timeout(2000)  # termina de montar os cartões
 

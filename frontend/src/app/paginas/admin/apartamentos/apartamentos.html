@@ -39,9 +39,6 @@
                     </td>
                     <td>
                       {{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}
-                      @if (apartamento.moradores_junto) {
-                        <div class="dica">mora junto: {{ apartamento.moradores_junto | nomes }}</div>
-                      }
                       @if (!apartamento.divide_taxa_agua) {
                         <div class="dica" title="Não divide a taxa de serviço da água">sem taxa da água</div>
                       }
