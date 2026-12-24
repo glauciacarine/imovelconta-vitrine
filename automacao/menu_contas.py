@@ -12,7 +12,9 @@ Opções:
   2 - Luz de um apartamento: confere na RGE se a conta de um mês está paga e atualiza
       a situação no ImovelConta (não baixa nem envia o PDF).
   3 - Água: baixa a conta da CORSAN, deixa aguardando a sua aprovação no ImovelConta e confere se está paga.
-  4 - Abre a pasta das contas.
+  4 - Água: só confere na CORSAN se a conta do mês está paga e atualiza o ImovelConta
+      (não baixa nem envia o PDF).
+  5 - Abre a pasta das contas.
   0 - Sai.
 """
 
@@ -22,7 +24,7 @@ import re
 import sys
 from datetime import date
 
-from baixar_conta_agua import agua_do_mes
+from baixar_conta_agua import agua_do_mes, conferir_uma_agua
 from baixar_contas_cpfl import AgenciaCpfl, Baixador, encontrar_ucs
 from buscar_contas_luz import NOMES_SITUACAO, PASTA_SCRIPT, conectar, enviar_situacoes, mes_anterior
 from conferir_contas_cpfl import conferir_do_mes, resumo_e_planilha, situacoes_para_enviar
@@ -149,16 +151,17 @@ def main() -> None:
         print("  1 - Luz: baixar, conferir se está paga e mandar ao ImovelConta")
         print("  2 - Luz de um apartamento: só conferir se está paga e atualizar o ImovelConta")
         print("  3 - Água: baixar a conta, mandar para a sua aprovação no ImovelConta e conferir se está paga")
-        print("  4 - Abrir a pasta das contas")
+        print("  4 - Água: só conferir se está paga e atualizar o ImovelConta")
+        print("  5 - Abrir a pasta das contas")
         print("  0 - Sair")
         print()
         opcao = input("Escolha: ").strip()
         if opcao == "0":
             return
-        if opcao == "4":
+        if opcao == "5":
             abrir_pasta()
             continue
-        if opcao not in ("1", "2", "3"):
+        if opcao not in ("1", "2", "3", "4"):
             print(f"{AMARELO}Opção inválida.{NORMAL}")
             input("Aperte Enter para voltar ao menu")
             continue
@@ -168,6 +171,9 @@ def main() -> None:
                 conferir_uma_luz(config, site)
             elif opcao == "1":
                 luz_completa(config, site, pedir_mes())
+            elif opcao == "4":
+                if not conferir_uma_agua(config, pedir_mes(), site=site):
+                    print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
             elif not agua_do_mes(config, pedir_mes(), enviar=True, site=site):
                 print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
         except KeyboardInterrupt:

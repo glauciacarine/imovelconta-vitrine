@@ -12,8 +12,9 @@ Como funciona:
 1. O script abre o Chrome na área do cliente da CORSAN. VOCÊ faz o login: CPF/CNPJ
    e matrícula, depois login e senha, e o código de verificação que chega por e-mail.
    O script espera.
-2. Depois do login, ele abre "2ª Via da Fatura" > "Veja seu histórico de faturas",
-   acha o cartão do mês e baixa o PDF.
+2. Depois do login, ele abre "2ª Via da Fatura". Se o mês está em "Faturas em aberto",
+   usa esse cartão (o PDF vem do botão "EMITIR 2ª VIA"). Se não, abre o histórico de
+   faturas, acha o cartão do mês e baixa o PDF.
 3. Salva como "Agua - 2026-11.pdf" direto na pasta e anota no baixados.txt.
    Se você apagar o PDF, ele baixa de novo. Se o PDF já existe, ele só confere a situação.
 4. Mostra a situação do cartão (PAGA, EM ABERTO ou EM ATRASO).
@@ -228,27 +229,70 @@ class AreaCorsan:
                 return
         raise SystemExit("O login não foi feito a tempo. Rode de novo.")
 
-    def _abrir_historico(self) -> None:
+    def _abrir_segunda_via(self) -> None:
+        """Abre "2ª Via da Fatura": a página mostra primeiro as faturas EM ABERTO."""
         p = self.pagina
         if not self._logado():
             p.goto(HOME, wait_until="domcontentloaded", timeout=60000)
             p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.wait_for(timeout=40000)
         self._fechar_cookies()
         p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.click(timeout=20000)
+        p.wait_for_timeout(4000)  # a página monta os cartões das faturas em aberto
+
+    def _cartao_em_aberto(self, rotulo: str):
+        """O cartão do mês em "Faturas em aberto" (ainda não está no histórico), ou None.
+
+        Pega o menor bloco da página que tem o mês e o vencimento: é o cartão da fatura.
+        """
+        p = self.pagina
+        mes_rotulo = re.compile(re.escape(rotulo), re.I)
+        try:
+            p.get_by_text(mes_rotulo).locator("visible=true").first.wait_for(timeout=8000)
+        except Exception:
+            return None
+        blocos = (p.locator("p-card, mat-card, article, section, div")
+                  .filter(has_text=mes_rotulo).filter(has_text=re.compile(r"VENCIMENTO", re.I)))
+        melhor, tamanho = None, None
+        for i in range(min(blocos.count(), 80)):
+            bloco = blocos.nth(i)
+            try:
+                if not bloco.is_visible():
+                    continue
+                texto = bloco.inner_text()
+            except Exception:
+                continue
+            if tamanho is None or len(texto) < tamanho:
+                melhor, tamanho = bloco, len(texto)
+        return melhor
+
+    def _abrir_historico(self) -> None:
+        p = self.pagina
         botao = p.get_by_role("button", name=re.compile(r"HIST[ÓO]RICO", re.I)).locator("visible=true")
-        botao.first.wait_for(timeout=40000)
+        try:
+            botao.first.wait_for(timeout=15000)
+        except Exception:  # pode estar só como link ("Veja seu histórico de faturas")
+            botao = p.get_by_text(re.compile(r"hist[óo]rico", re.I)).locator("visible=true")
+            botao.first.wait_for(timeout=25000)
         botao.first.click()
         p.locator("p-card").first.wait_for(timeout=40000)
         p.wait_for_timeout(2000)  # termina de montar os cartões
 
     def _cartao_do_mes(self, mes: str):
+        """Procura o mês primeiro em "Faturas em aberto" e, se não estiver lá, no histórico.
+
+        Devolve (cartão, rótulo, em_aberto)."""
         p = self.pagina
         ano, numero = mes.split("-")
         rotulo = f"{MESES[int(numero) - 1]}/{ano[2:]}"  # "NOVEMBRO/26"
+        self._abrir_segunda_via()
+        aberto = self._cartao_em_aberto(rotulo)
+        if aberto is not None:
+            return aberto, rotulo, True
+        self._abrir_historico()
         cartao = p.locator("p-card").filter(has_text=re.compile(re.escape(rotulo), re.I))
         for _ in range(8):
             if cartao.count():
-                return cartao.first, rotulo
+                return cartao.first, rotulo, False
             # o histórico pode carregar mais cartões ao rolar ou com "ver mais"
             p.mouse.wheel(0, 2500)
             self._talvez_clicar(p.get_by_text(re.compile(r"ver mais|carregar mais|mostrar mais", re.I)), 500)
@@ -257,8 +301,7 @@ class AreaCorsan:
 
     def situacao_do_mes(self, mes: str) -> dict:
         """O que o cartão do mês mostra: PAGA, EM ABERTO ou EM ATRASO, o valor e o vencimento."""
-        self._abrir_historico()
-        cartao, _ = self._cartao_do_mes(mes)
+        cartao, _, _ = self._cartao_do_mes(mes)
         texto = " ".join(cartao.inner_text().split()).upper()
         if "ATRASO" in texto:
             situacao = "atraso"
@@ -280,10 +323,13 @@ class AreaCorsan:
 
     def baixar_conta_do_mes(self, mes: str) -> bytes:
         p = self.pagina
-        self._abrir_historico()
-        cartao, rotulo = self._cartao_do_mes(mes)
+        cartao, rotulo, em_aberto = self._cartao_do_mes(mes)
         cartao.scroll_into_view_if_needed(timeout=10000)
-        botao = cartao.get_by_role("button").first
+        if em_aberto:
+            # no cartão em aberto o 1º botão é o do Pix: o PDF vem de "EMITIR 2ª VIA"
+            botao = cartao.get_by_role("button", name=re.compile(r"EMITIR|2\s*.?\s*VIA|PDF|BAIXAR", re.I)).first
+        else:
+            botao = cartao.get_by_role("button").first
 
         # Na gravação o botão baixa o PDF direto. Se abrir uma janela com o PDF,
         # o script pega o PDF que chegar.
@@ -400,6 +446,42 @@ def agua_do_mes(config, mes: str, enviar: bool = True, site=None) -> bool:
                 "vencimento": situacao["vencimento"], "paga_em": None,
             }], site=site)
     return situacao is not None
+
+
+def conferir_uma_agua(config, mes: str, site=None) -> bool:
+    """Só confere na CORSAN se a conta de água do mês está paga e atualiza o ImovelConta.
+
+    Não baixa nem envia o PDF (a conta já precisa estar lançada). Devolve False se não conseguiu ler.
+    """
+    corsan = AreaCorsan(PASTA_SCRIPT / "erros")
+    situacao = None
+    try:
+        corsan.esperar_login()
+        print(f"\n== Conferindo a conta de água de {mes}")
+        for tentativa in range(2):
+            try:
+                situacao = corsan.situacao_do_mes(mes)
+                break
+            except Exception as falha:
+                mensagem = str(falha).splitlines()[0] if str(falha) else type(falha).__name__
+                if tentativa == 1:
+                    print(f"  ✗ {mensagem}{corsan.salvar_erro(f'Agua - {mes}')}")
+                else:
+                    corsan.pagina.wait_for_timeout(3000)
+    finally:
+        corsan.fechar()
+
+    if not situacao:
+        return False
+    vence = f", vence {situacao['vencimento']:%d/%m/%Y}" if situacao["vencimento"] else ""
+    valor = f" ({situacao['valor']})" if situacao["valor"] else ""
+    print(f"  {'✓' if situacao['situacao'] == 'paga' else '!'} Situação na CORSAN: "
+          f"{NOMES_SITUACAO[situacao['situacao']]}{vence}{valor}")
+    enviar_situacoes(config, [{
+        "tipo": "agua", "referencia": mes, "situacao": situacao["situacao"],
+        "vencimento": situacao["vencimento"], "paga_em": None,
+    }], site=site or conectar(config))
+    return True
 
 
 if __name__ == "__main__":

@@ -234,7 +234,13 @@
               De {{ periodo()[0] | mesBr }} a {{ periodo()[1] | mesBr }}.
             }
           } @else {
-            {{ mesesPadrao[0] | mesBr }} e {{ mesesPadrao[1] | mesBr }}.
+            @if (mesesPadrao().length) {
+              @if (mesesPadrao().length === 1) {
+                Último mês lançado: {{ mesesPadrao()[0] | mesBr }}.
+              } @else {
+                Os dois últimos meses lançados: {{ mesesPadrao()[0] | mesBr }} e {{ mesesPadrao()[1] | mesBr }}.
+              }
+            }
           }
           Para marcar pagamentos, use o Resumo do mês acima.
         </p>
@@ -246,7 +252,7 @@
           <input type="month" id="filtro_ate" [value]="filtroAte()" (change)="escolherAte($event)">
           @if (filtrando()) {
             <button type="button" class="botao botao--pequeno botao--contorno" (click)="voltarAoPadrao()">
-              Voltar para {{ mesesPadrao[0] | mesBr }} e {{ mesesPadrao[1] | mesBr }}
+              Voltar para os últimos lançados
             </button>
           }
         </div>

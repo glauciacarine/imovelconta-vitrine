@@ -122,7 +122,9 @@ só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 3. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
    **aguardando a sua aprovação** em Contas do mês (a fatura de novembro entra na cobrança de
    dezembro). Ela só entra nas cobranças quando você clicar em Aprovar. Depois manda a situação;
-4. abre a pasta das contas;
+4. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
+   atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar lançada);
+5. abre a pasta das contas;
 0. sai.
 
 Ele usa o Python do projeto (`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).

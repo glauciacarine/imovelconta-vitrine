@@ -557,8 +557,10 @@ export class Contas implements OnInit {
 
   // ---------- Contas lançadas ----------
 
-  /** Normalmente, só o mês de hoje e o anterior (a luz chega com o mês anterior). */
-  protected readonly mesesPadrao = [mesDeHoje(), mesAnterior()];
+  /** Normalmente, os dois últimos meses que têm contas lançadas (do mais novo para o mais antigo). */
+  protected readonly mesesPadrao = computed(() =>
+    [...new Set(this.contas().map((conta) => conta.referencia))].sort().reverse().slice(0, 2),
+  );
   /** "Ver outros meses": de um mês até outro (um só preenchido = só aquele mês). */
   protected readonly filtroDe = signal('');
   protected readonly filtroAte = signal('');
@@ -572,7 +574,7 @@ export class Contas implements OnInit {
   });
 
   private noPeriodo(referencia: string): boolean {
-    if (!this.filtrando()) return this.mesesPadrao.includes(referencia);
+    if (!this.filtrando()) return this.mesesPadrao().includes(referencia);
     const [de, ate] = this.periodo();
     return referencia >= de && referencia <= ate;
   }
