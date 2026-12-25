@@ -58,3 +58,25 @@ def test_valor_invalido(db):
     with pytest.raises(HTTPException):
         alterar_valor(cobranca(db, "agua", "101").id, AlterarValor(valor="abc"), db)
     assert cobranca(db, "agua", "101").valor_centavos == 7759
+
+
+# ---------- Situação marcada à mão ----------
+from app.api.contas import marcar_situacao  # noqa: E402
+from app.api.esquemas import SituacaoManual  # noqa: E402
+
+
+def test_marcar_agua_como_paga_e_voltar(db):
+    conta = db.query(Conta).filter_by(tipo="agua").one()
+    marcar_situacao(conta.id, SituacaoManual(situacao="paga"), db)
+    assert conta.situacao == "paga" and conta.situacao_conferida_em is not None
+    marcar_situacao(conta.id, SituacaoManual(situacao=""), db)
+    assert conta.situacao is None and conta.situacao_conferida_em is None
+
+
+def test_situacao_so_para_luz_e_agua(db):
+    aluguel = db.query(Conta).filter_by(tipo="aluguel").one()
+    with pytest.raises(HTTPException):
+        marcar_situacao(aluguel.id, SituacaoManual(situacao="paga"), db)
+    agua = db.query(Conta).filter_by(tipo="agua").one()
+    with pytest.raises(HTTPException):
+        marcar_situacao(agua.id, SituacaoManual(situacao="xyz"), db)

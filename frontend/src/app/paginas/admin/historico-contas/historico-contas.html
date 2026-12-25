@@ -138,8 +138,35 @@
                 } @else if (linha.fora_da_soma) {
                   <span class="etiqueta etiqueta--neutra" title="Sem aluguel e sem Morador(a): não é pendência">Fora da soma</span>
                 } @else if (linha.tipo === 'luz' || linha.tipo === 'agua') {
-                  <app-selo-situacao [situacao]="linha.situacao" [pagaEm]="linha.situacao_paga_em"
-                                     [conferidaEm]="linha.situacao_conferida_em" [mostrarVazio]="true" />
+                  @if (linha.conta_id && conferindo() === linha.conta_id) {
+                    <div class="editar-valor">
+                      <select #escolha class="campo-valor" [value]="linha.situacao || ''"
+                              [attr.aria-label]="'Situação: ' + nomes[linha.tipo] + ' de ' + (linha.referencia | mesBr)">
+                        <option value="paga">Paga</option>
+                        <option value="aberto">Em aberto</option>
+                        <option value="atraso">Em atraso</option>
+                        <option value="">Não conferida</option>
+                      </select>
+                      <div class="editar-valor__botoes">
+                        <button type="button" class="botao botao--pequeno" [disabled]="salvandoSituacao()"
+                                (click)="salvarSituacao(linha.conta_id, escolha.value)">Salvar</button>
+                        <button type="button" class="botao botao--pequeno botao--contorno" (click)="conferindo.set(null)">Cancelar</button>
+                      </div>
+                      @if (erroSituacao()) {
+                        <div class="texto-erro">{{ erroSituacao() }}</div>
+                      }
+                    </div>
+                  } @else {
+                    <app-selo-situacao [situacao]="linha.situacao" [pagaEm]="linha.situacao_paga_em"
+                                       [conferidaEm]="linha.situacao_conferida_em" [mostrarVazio]="true" />
+                    @if (linha.conta_id) {
+                      <div>
+                        <button type="button" class="botao-texto" (click)="erroSituacao.set(''); conferindo.set(linha.conta_id)">
+                          {{ linha.situacao ? 'Alterar' : 'Marcar como conferida' }}
+                        </button>
+                      </div>
+                    }
+                  }
                 } @else if (linha.paga) {
                   <span class="etiqueta etiqueta--sucesso">Paga</span>
                 } @else if (linha.valor !== null && linha.aberto < linha.valor) {

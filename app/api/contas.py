@@ -611,6 +611,26 @@ def _so_digitos(texto: str | None) -> str:
     return "".join(c for c in (texto or "") if c.isdigit())
 
 
+@router.post("/{conta_id}/situacao", response_model=esquemas.SituacaoResultado)
+def marcar_situacao(conta_id: int, dados: esquemas.SituacaoManual, db: Session = Depends(get_db)):
+    """A administração marca à mão a situação de uma conta de luz ou de água na concessionária.
+
+    Serve quando a automação não conseguiu conferir. Vazio volta para "Não conferida".
+    """
+    conta = db.get(Conta, conta_id)
+    if conta is None or conta.tipo not in ("agua", "energia"):
+        erro("Conta de luz ou de água não encontrada.", 404)
+    situacao = (dados.situacao or "").strip().lower()
+    if situacao and situacao not in ("paga", "aberto", "atraso"):
+        erro("Situação inválida. Use paga, aberto ou atraso.")
+    conta.situacao = situacao or None
+    conta.situacao_paga_em = None
+    conta.situacao_conferida_em = datetime.now() if situacao else None
+    db.commit()
+    return {"apartamento_numero": conta.apartamento.numero if conta.apartamento else None,
+            "situacao": situacao}
+
+
 @router.post("/situacao", response_model=esquemas.SituacaoResultado)
 def registrar_situacao(dados: esquemas.SituacaoConta, db: Session = Depends(get_db)):
     """Guarda a situação de uma conta de luz ou de água na concessionária.

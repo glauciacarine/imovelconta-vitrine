@@ -50,6 +50,26 @@ export class HistoricoContas implements OnInit {
   protected readonly mesAnteriorA = mesAnteriorA;
 
   protected readonly nomes = NOMES;
+
+  /** A conta de luz/água cuja situação está sendo marcada à mão. */
+  protected readonly conferindo = signal<number | null>(null);
+  protected readonly salvandoSituacao = signal(false);
+  protected readonly erroSituacao = signal('');
+
+  protected salvarSituacao(contaId: number, situacao: string): void {
+    this.salvandoSituacao.set(true);
+    this.api.marcarSituacao(contaId, situacao).subscribe({
+      next: () => {
+        this.salvandoSituacao.set(false);
+        this.conferindo.set(null);
+        this.carregar();
+      },
+      error: (erro) => {
+        this.salvandoSituacao.set(false);
+        this.erroSituacao.set(mensagemDeErro(erro));
+      },
+    });
+  }
   private readonly todas = computed<LinhaHistoricoContas[]>(() => this.dados()?.linhas ?? []);
   /** As linhas de cada aba: cobranças (do mês e internet), luz e água. */
   protected readonly porAba = computed<Record<Aba, LinhaHistoricoContas[]>>(() => ({

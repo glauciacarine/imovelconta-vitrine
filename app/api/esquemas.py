@@ -457,6 +457,11 @@ class SituacaoConta(BaseModel):
     valor: str | float | None = None  # luz: o valor que o site mostra ("R$68,80"); vazio = não muda
 
 
+class SituacaoManual(BaseModel):
+    """Situação marcada à mão: "paga", "aberto", "atraso" ou "" (volta a "Não conferida")."""
+    situacao: str = ""
+
+
 class SituacaoResultado(BaseModel):
     ok: bool = True
     apartamento_numero: str | None = None

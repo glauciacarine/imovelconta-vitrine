@@ -387,6 +387,11 @@ export class ApiService {
     return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga, paga_em: paga ? pagaEm : null });
   }
 
+  /** Situação de uma conta de luz ou de água marcada à mão ("" volta a "Não conferida"). */
+  marcarSituacao(contaId: number, situacao: string): Observable<unknown> {
+    return this.http.post(`${this.contas}/${contaId}/situacao`, { situacao });
+  }
+
   /** Ajuste à mão do valor de um apartamento numa conta ("77,59"). */
   alterarValorCobranca(cobrancaId: number, valor: string): Observable<Conta> {
     return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/valor`, { valor });
