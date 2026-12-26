@@ -13,3 +13,4 @@ gravacao*.py
 __pycache__/
 *.png
 .venv/
+logs/

@@ -18,7 +18,7 @@ from app.leitura_pdf import encontrar_apartamentos, ucs_do_apartamento, encontra
 from app.database import get_db
 from app.notificar import avisar
 from app.models import (
-    TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, AguaPendente, Apartamento, Cobranca, Conta, Usuario,
+    TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, AguaPendente, Apartamento, Cobranca, CobrancaOculta, Conta, Usuario,
     UsuarioApartamento,
 )
 from app.regras import (
@@ -885,6 +885,31 @@ def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depe
     cobranca.paga_em = dados.paga_em if dados.paga else None
     db.commit()
     return em_resposta(cobranca.conta)
+
+
+@router.get("/ocultas", response_model=list[int])
+def listar_ocultas(referencia: str, db: Session = Depends(get_db)):
+    """Os apartamentos com a cobrança do mês escondida da moradora ("Mostrar cobrança" desmarcada)."""
+    return [o.apartamento_id for o in db.query(CobrancaOculta).filter(CobrancaOculta.referencia == referencia)]
+
+
+@router.post("/ocultas", response_model=list[int])
+def mostrar_cobranca(dados: esquemas.MostrarCobranca, db: Session = Depends(get_db)):
+    """Marca/desmarca "Mostrar cobrança" de um apartamento num mês. Devolve a lista do mês."""
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    dados.referencia = referencia
+    if db.get(Apartamento, dados.apartamento_id) is None:
+        erro("Apartamento não encontrado.", 404)
+    existentes = db.query(CobrancaOculta).filter(CobrancaOculta.apartamento_id == dados.apartamento_id,
+                                                  CobrancaOculta.referencia == dados.referencia)
+    if dados.mostrar:
+        existentes.delete()
+    elif existentes.first() is None:
+        db.add(CobrancaOculta(apartamento_id=dados.apartamento_id, referencia=dados.referencia))
+    db.commit()
+    return listar_ocultas(dados.referencia, db)
 
 
 @router.post("/cobrancas/{cobranca_id}/valor", response_model=esquemas.Conta)

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -99,8 +99,39 @@ export class Contas implements OnInit {
     this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
     this.carregarAguaPendente();
     this.api.listarContas().subscribe({
-      next: (lista) => this.contas.set(lista),
+      next: (lista) => {
+        this.contas.set(lista);
+        // o Resumo abre no último mês com cobrança gerada (não no mês de hoje)
+        const ultimo = lista.filter((c) => c.tipo !== 'energia').map((c) => c.referencia).sort().at(-1);
+        if (ultimo) this.mesResumo.set(ultimo);
+      },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
+
+  // ---------- "Mostrar cobrança" (por apartamento, no mês do resumo) ----------
+
+  /** Apartamentos do mês do resumo cuja moradora não vê a cobrança (desmarcados). */
+  protected readonly ocultas = signal<number[]>([]);
+  protected readonly salvandoMostrar = signal<number | null>(null);
+  private readonly carregarOcultas = effect(() => {
+    const mes = this.mesResumo();
+    this.api.listarOcultas(mes).subscribe({ next: (lista) => this.ocultas.set(lista), error: () => this.ocultas.set([]) });
+  });
+
+  mostrarCobranca(linha: LinhaResumo, mostrar: boolean): void {
+    this.salvandoMostrar.set(linha.apartamentoId);
+    this.api.mostrarCobranca(linha.apartamentoId, this.mesResumo(), mostrar).subscribe({
+      next: (lista) => {
+        this.ocultas.set(lista);
+        this.salvandoMostrar.set(null);
+        this.dialogo.sucesso(mostrar ? `Apto ${linha.numero}: a cobrança aparece para quem mora lá`
+                                     : `Apto ${linha.numero}: a cobrança ficou escondida de quem mora lá`);
+      },
+      error: (erro) => {
+        this.salvandoMostrar.set(null);
+        this.erroLista.set(mensagemDeErro(erro));
+      },
     });
   }
 

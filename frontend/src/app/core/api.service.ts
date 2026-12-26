@@ -387,6 +387,15 @@ export class ApiService {
     return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga, paga_em: paga ? pagaEm : null });
   }
 
+  /** Apartamentos com "Mostrar cobrança" desmarcada no mês (a moradora não vê aquele mês). */
+  listarOcultas(referencia: string): Observable<number[]> {
+    return this.http.get<number[]>(`${this.contas}/ocultas`, { params: { referencia } });
+  }
+
+  mostrarCobranca(apartamentoId: number, referencia: string, mostrar: boolean): Observable<number[]> {
+    return this.http.post<number[]>(`${this.contas}/ocultas`, { apartamento_id: apartamentoId, referencia, mostrar });
+  }
+
   /** Situação de uma conta de luz ou de água marcada à mão ("" volta a "Não conferida"). */
   marcarSituacao(contaId: number, situacao: string): Observable<unknown> {
     return this.http.post(`${this.contas}/${contaId}/situacao`, { situacao });

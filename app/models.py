@@ -611,6 +611,20 @@ class MoradiaAnterior(Base):
     apartamento: Mapped["Apartamento"] = relationship()
 
 
+class CobrancaOculta(Base):
+    """Mês de um apartamento que a moradora ainda não vê (a opção "Mostrar cobrança" desmarcada).
+
+    Esconde a cobrança do mês (aluguel, água, condomínio, IPTU) e a internet daquele mês. A luz
+    continua aparecendo. Sem linha aqui = mostra (o normal).
+    """
+    __tablename__ = "cobrancas_ocultas"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    referencia: Mapped[str] = mapped_column(String(7), nullable=False)  # "AAAA-MM"
+    criada_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
 class SugestaoIgnorada(Base):
     """Sugestão de apartamento anterior que a administração mandou ignorar (nome parecido...)."""
     __tablename__ = "sugestoes_ignoradas"

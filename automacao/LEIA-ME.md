@@ -125,6 +125,15 @@ só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 4. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
    atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar lançada);
 5. abre a pasta das contas;
+
+Em qualquer pergunta depois de escolher a opção (o mês, o apartamento), digite **0** para
+voltar ao menu sem fazer nada.
+
+**Avisos novos nos sites:** o `avisos.py` fecha sozinho qualquer janela que a RGE ou a CORSAN
+colocarem por cima da página (pelo "X", "Fechar", "Agora não"... ou com Esc), sem clicar em
+botões que fazem alguma coisa (pagar, cadastrar, aceitar). Se mesmo assim não conseguir, o
+programa escreve **"O que vi na tela da RGE/CORSAN: ..."** com o título do aviso e os nomes dos
+botões, sem nenhum número.
 0. sai.
 
 Ele usa o Python do projeto (`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
@@ -147,7 +156,7 @@ O código vem do GitHub; o `config.ini` (com senhas) **não**: copie do notebook
 1. Instale o **Python** (python.org, marque "Add python.exe to PATH"), o **Git** e o **Google Chrome**.
 2. No PowerShell, na pasta onde quer guardar (ex.: Documentos):
    ```
-   git clone <endereço do seu repositório da automação> automacao-contas
+   git clone https://github.com/glauciacarine/imovelconta-automacao.git automacao-contas
    cd automacao-contas
    python -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -157,3 +166,23 @@ O código vem do GitHub; o `config.ini` (com senhas) **não**: copie do notebook
 5. Na primeira vez, o Chrome abre sem login: entre nos sites da RGE e da CORSAN normalmente.
 
 Para atualizar depois: `git pull` nesta pasta.
+
+## Luz sozinha, todo dia 26 às 13:30
+
+O Agendador de Tarefas do Windows abre o `luz-agendada.ps1`, que faz o mesmo que a opção 1 do
+menu para as contas **do próprio mês** (no dia 26/12, as de 2026-12), sem perguntar nada:
+baixa, confere se estão pagas e manda ao ImovelConta. Pelo agendamento, **nada aparece na tela**: o Chrome abre minimizado, tudo vai para o
+registro `logs\luz-AAAA-MM.txt` e, no fim, uma notificação do Windows mostra o resumo. Se a RGE
+pedir login ou "não sou um robô", o Chrome aparece na tela e uma notificação te avisa.
+A pasta `logs` tem números de UC: ela fica fora do GitHub (`.gitignore`).
+
+- **Senha do ImovelConta:** fica no cofre do Windows (Gerenciador de Credenciais,
+  "ImovelConta - automação"). Guarde uma vez com `guardar-senha.ps1` (botão direito >
+  Executar com o PowerShell) e de novo só se trocar a senha.
+- **Login da RGE:** se ela pedir login ou "não sou um robô", o Chrome fica esperando você por até 2 horas.
+- **Precisa:** o computador ligado e o seu Windows aberto às 13:30.
+- **Criar/trocar o horário:** `.\agendar-luz.ps1` (ou `.\agendar-luz.ps1 -Dia 27 -Hora 09:00`).
+  **Apagar:** `.\agendar-luz.ps1 -Remover`.
+- **Rodar agora, à mão (com janela):** botão direito em `luz-agendada.ps1` > Executar com o PowerShell.
+- **Rodar agora, escondido:** dois cliques em `luz-escondida.vbs`.
+

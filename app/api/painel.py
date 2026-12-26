@@ -9,7 +9,7 @@ from app.api.acerto import montar_acerto
 from app.api.pix import chaves_do_painel
 from app.api.esquemas import ApartamentoDoMorador, Painel
 from app.database import get_db
-from app.models import (Apartamento, Aviso, Cobranca, Conta, MoradiaAnterior, PagamentoInformado, Predio, Usuario,
+from app.models import (Apartamento, Aviso, Cobranca, CobrancaOculta, Conta, MoradiaAnterior, PagamentoInformado, Predio, Usuario,
                         UsuarioApartamento)
 from app.regras import aluguel_vigente, chave_numero, mesmo_morador
 
@@ -102,6 +102,10 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     todas_as_cobrancas = cobrancas  # para saber desde quando ela mora lá (luz)
     com_aluguel = {(c.apartamento_id, c.conta.referencia) for c in cobrancas if c.conta.tipo == "aluguel"}
     cobrancas = [c for c in cobrancas if (c.apartamento_id, c.conta.referencia) in com_aluguel]
+    # "Mostrar cobrança" desmarcada no Resumo do mês: aquele mês daquele apartamento fica escondido
+    ocultas = {(o.apartamento_id, o.referencia) for o in db.query(CobrancaOculta)}
+    cobrancas = [c for c in cobrancas
+                 if c.conta.tipo == "energia" or (c.apartamento_id, c.conta.referencia) not in ocultas]
     contas = [
         {
             "id": c.id,

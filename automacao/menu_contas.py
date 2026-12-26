@@ -16,6 +16,8 @@ Opções:
       (não baixa nem envia o PDF).
   5 - Abre a pasta das contas.
   0 - Sai.
+
+Em qualquer pergunta depois de escolher a opção (mês, apartamento), digitar 0 volta ao menu.
 """
 
 import configparser
@@ -32,6 +34,20 @@ from conferir_contas_cpfl import conferir_do_mes, resumo_e_planilha, situacoes_p
 CIANO, VERDE, AMARELO, VERMELHO, NORMAL = "\033[96m", "\033[92m", "\033[93m", "\033[91m", "\033[0m"
 
 
+class VoltarAoMenu(Exception):
+    """Digitou 0 numa pergunta: volta ao menu sem fazer nada."""
+
+
+VOLTAR = f"  {CIANO}(digite 0 para voltar ao menu){NORMAL}"
+
+
+def perguntar(texto: str) -> str:
+    resposta = input(texto).strip()
+    if resposta == "0":
+        raise VoltarAoMenu
+    return resposta
+
+
 def limpar_tela() -> None:
     os.system("cls" if os.name == "nt" else "clear")
 
@@ -39,19 +55,23 @@ def limpar_tela() -> None:
 def pedir_mes() -> str:
     """O mês da conta na RGE ou na CORSAN (o consumo): em dezembro, a de novembro."""
     padrao = mes_anterior(date.today())
+    print(VOLTAR)
     while True:
-        mes = input(f"Mês da conta na RGE/CORSAN (AAAA-MM) [Enter = {padrao}]: ").strip()
+        mes = perguntar(f"Mês da conta na RGE/CORSAN (AAAA-MM) [Enter = {padrao}]: ")
         if not mes:
             return padrao
         if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
             return mes
-        print(f"{AMARELO}Use o formato AAAA-MM, por exemplo {padrao}.{NORMAL}")
+        print(f"{AMARELO}Use o formato AAAA-MM, por exemplo {padrao}, ou 0 para voltar ao menu.{NORMAL}")
 
 
-def luz_completa(config, site, mes: str) -> None:
-    """Baixa, confere e envia as contas de luz do mês, com o Chrome aberto uma vez só."""
+def luz_completa(config, site, mes: str, escondido: bool = False) -> str:
+    """Baixa, confere e envia as contas de luz do mês, com o Chrome aberto uma vez só.
+
+    Devolve o resumo ("11 conta(s) de 2026-12: 9 paga(s)..."). escondido: Chrome minimizado.
+    """
     baixador = Baixador(config, mes, site)
-    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros", escondido=escondido)
     try:
         cpfl.esperar_login()
         ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
@@ -67,9 +87,11 @@ def luz_completa(config, site, mes: str) -> None:
     enviar_situacoes(config, situacoes_para_enviar(mes, resultados), site)
 
     contagem = resumo_e_planilha(mes, resultados, len(ucs))
-    print(f"\n{VERDE}Pronto: {len(ucs)} conta(s) de {mes}: {contagem['paga']} paga(s), "
-          f"{contagem['aberto']} em aberto, {contagem['atraso']} em atraso, "
-          f"{contagem['minima']} conta(s) mínima(s); {len(baixador.novos)} PDF(s) baixado(s) agora.{NORMAL}")
+    resumo = (f"{len(ucs)} conta(s) de {mes}: {contagem['paga']} paga(s), "
+              f"{contagem['aberto']} em aberto, {contagem['atraso']} em atraso, "
+              f"{contagem['minima']} conta(s) mínima(s); {len(baixador.novos)} PDF(s) baixado(s) agora.")
+    print(f"\n{VERDE}Pronto: {resumo}{NORMAL}")
+    return resumo
 
 
 def so_digitos(texto) -> str:
@@ -83,8 +105,9 @@ def escolher_apartamento(site) -> tuple[str, list[str]]:
         raise SystemExit("Nenhum apartamento ativo tem o número da instalação da RGE no cadastro.")
     numeros = {str(a["numero"]).strip().lower(): a for a in aptos}
     print("Apartamentos com conta de luz: " + ", ".join(str(a["numero"]) for a in aptos))
+    print(VOLTAR)
     while True:
-        escolhido = input("Apartamento: ").strip().lower()
+        escolhido = perguntar("Apartamento: ").lower()
         if escolhido in numeros:
             apto = numeros[escolhido]
             ucs = [so_digitos(apto.get("instalacao_rge"))]
@@ -92,7 +115,7 @@ def escolher_apartamento(site) -> tuple[str, list[str]]:
             if anterior and anterior not in ucs:
                 ucs.append(anterior)  # mês antigo pode estar na UC anterior
             return str(apto["numero"]), ucs
-        print(f"{AMARELO}Digite um dos números da lista acima.{NORMAL}")
+        print(f"{AMARELO}Digite um dos números da lista acima, ou 0 para voltar ao menu.{NORMAL}")
 
 
 def conferir_uma_luz(config, site) -> None:
@@ -176,6 +199,8 @@ def main() -> None:
                     print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
             elif not agua_do_mes(config, pedir_mes(), enviar=True, site=site):
                 print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
+        except VoltarAoMenu:
+            continue  # digitou 0 numa pergunta: volta direto ao menu
         except KeyboardInterrupt:
             print(f"\n{AMARELO}Cancelado.{NORMAL}")
         except SystemExit as falha:

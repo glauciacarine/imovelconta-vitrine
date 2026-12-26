@@ -39,6 +39,7 @@ import time
 from datetime import date
 from pathlib import Path
 
+from avisos import fechar_janelas, o_que_tem_na_tela
 from buscar_contas_luz import NOMES_SITUACAO, PASTA_SCRIPT, anotar, conectar, enviar_situacoes, ler_registro, mes_anterior
 
 ENTRAR = "https://cliente.corsan.com.br/entrar"
@@ -179,8 +180,11 @@ class AreaCorsan:
             return False
 
     def _fechar_cookies(self) -> None:
+        """Os cookies e qualquer outro aviso novo por cima da página."""
         p = self.pagina
         self._talvez_clicar(p.get_by_role("button", name=re.compile(r"REJEITAR COOKIES|Rejeitar Todos", re.I)), 2000)
+        for titulo in fechar_janelas(p):
+            print(f"  (fechei um aviso da CORSAN: {titulo})")
 
     def salvar_erro(self, nome: str) -> str:
         self.pasta_erros.mkdir(parents=True, exist_ok=True)
@@ -236,8 +240,17 @@ class AreaCorsan:
             p.goto(HOME, wait_until="domcontentloaded", timeout=60000)
             p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.wait_for(timeout=40000)
         self._fechar_cookies()
-        p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.click(timeout=20000)
+        try:
+            p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.click(timeout=20000)
+        except Exception:
+            self._fechar_cookies()  # um aviso por cima: fecha e tenta de novo
+            try:
+                p.get_by_text(SEGUNDA_VIA).locator("visible=true").first.click(timeout=20000)
+            except Exception:
+                print(f"  O que vi na tela da CORSAN: {o_que_tem_na_tela(p)}")
+                raise RuntimeError('não achei o botão "2ª Via da Fatura" na CORSAN') from None
         p.wait_for_timeout(4000)  # a página monta os cartões das faturas em aberto
+        self._fechar_cookies()
 
     def _cartao_em_aberto(self, rotulo: str):
         """O cartão do mês em "Faturas em aberto" (ainda não está no histórico), ou None.
@@ -287,7 +300,11 @@ class AreaCorsan:
         try:
             alvo.first.wait_for(timeout=40000)
         except Exception:
-            print(f"  Botões que vi na página da CORSAN: {self._rotulos_visiveis()}")
+            self._fechar_cookies()
+        try:
+            alvo.first.wait_for(timeout=10000)
+        except Exception:
+            print(f"  O que vi na tela da CORSAN: {o_que_tem_na_tela(p)}")
             raise RuntimeError("não achei o botão do histórico de faturas na página da CORSAN")
         alvo.first.click()
         p.locator("p-card").first.wait_for(timeout=40000)

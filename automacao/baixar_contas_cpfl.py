@@ -32,6 +32,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+from avisos import fechar_janelas, o_que_tem_na_tela
+
 from buscar_contas_luz import (
     PASTA_SCRIPT,
     anotar,
@@ -104,20 +106,27 @@ class SessaoCaiu(RuntimeError):
 class AgenciaCpfl:
     """Conversa com a Agência Virtual pelo Chrome. O login é sempre feito por você."""
 
-    def __init__(self, pasta_erros: Path):
+    def __init__(self, pasta_erros: Path, escondido: bool = False):
+        """escondido=True: o Chrome abre minimizado, sem aparecer na tela (a luz automática).
+        Se a RGE pedir login, ele volta a aparecer para você entrar."""
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
             raise SystemExit("Falta o Playwright. Rode uma vez:  pip install playwright") from None
         self.pasta_erros = pasta_erros
+        self.escondido = escondido
         self._pw = sync_playwright().start()
+        self._abrir_chrome(escondido)
+
+    def _abrir_chrome(self, escondido: bool) -> None:
         opcoes = dict(
             user_data_dir=str(PASTA_SCRIPT / "perfil-cpfl"),
             channel="chrome",
-            headless=False,
+            headless=False,  # sempre o Chrome de verdade; escondido = só minimizado
             accept_downloads=True,
             locale="pt-BR",
             viewport=None,
+            args=["--start-minimized"] if escondido else [],
         )
         try:
             # com a proteção (sandbox) do Chrome ligada: assim não aparece o aviso "--no-sandbox"
@@ -133,6 +142,17 @@ class AgenciaCpfl:
                 ) from None
         self.pagina = self.contexto.pages[0] if self.contexto.pages else self.contexto.new_page()
 
+    def mostrar_na_tela(self) -> None:
+        """Fecha o Chrome minimizado e abre de novo na tela (mesmo perfil, mesmos cookies)."""
+        if not self.escondido:
+            return
+        try:
+            self.contexto.close()
+        except Exception:
+            pass
+        self.escondido = False
+        self._abrir_chrome(False)
+
     # ----- ajudantes -----
 
     def _talvez_clicar(self, alvo, espera_ms: int = 3000) -> bool:
@@ -145,11 +165,16 @@ class AgenciaCpfl:
             return False
 
     def _fechar_avisos(self) -> None:
-        """Banner de cookies e o convite para cadastrar a conta digital."""
+        """Banner de cookies, o convite do Pix e qualquer outro aviso novo por cima da página."""
         p = self.pagina
         self._talvez_clicar(p.get_by_role("button", name="Rejeitar todos"), 1500)
         self._talvez_clicar(p.get_by_text("Rejeitar todos", exact=True), 500)
         self._fechar_janela_pix(2500)
+        for titulo in fechar_janelas(p):
+            print(f"  (fechei um aviso da RGE: {titulo})")
+
+    def o_que_tem_na_tela(self) -> str:
+        return o_que_tem_na_tela(self.pagina)
 
     def _fechar_janela_pix(self, espera_ms: int) -> bool:
         """A janela "Receba as suas contas na velocidade do PIX!" (o "não" é um link, não um botão)."""
@@ -219,6 +244,15 @@ class AgenciaCpfl:
             if not self.deslogado():
                 print("Login já estava feito (o site lembrou).")
                 return
+        if self.escondido:
+            # o login só você faz: o Chrome aparece na tela e o Windows te avisa
+            self.mostrar_na_tela()
+            p = self.pagina
+            try:
+                from aviso_windows import notificar
+                notificar("ImovelConta - Luz do mês", "A RGE pediu login. Entre no Chrome que abriu; o resto ele faz sozinho.")
+            except Exception:
+                pass
         p.goto(SITE, wait_until="domcontentloaded")
         self._fechar_avisos()
         self._talvez_clicar(p.get_by_role("link", name=re.compile("Entre com seu login")), 5000)
@@ -253,7 +287,15 @@ class AgenciaCpfl:
         try:
             textos.or_(campo).first.wait_for(timeout=30000)
         except Exception:
-            self._abrir_trocar_unidade()  # se o endereço mudar, vai pelo caminho antigo
+            # um aviso novo pode estar por cima: fecha, recarrega e espera de novo
+            self._fechar_avisos()
+            try:
+                p.reload(wait_until="domcontentloaded")
+                self._fechar_avisos()
+                textos.or_(campo).first.wait_for(timeout=30000)
+            except Exception:
+                self._abrir_trocar_unidade()  # se o endereço mudar, vai pelo caminho antigo
+        self._fechar_avisos()
         p.wait_for_timeout(1500)
 
     def _ucs_na_tela(self) -> dict[str, str]:
@@ -653,6 +695,7 @@ class AgenciaCpfl:
                 break
             na_tela = self._ir_ate_uc(uc)
         if uc not in na_tela:
+            print(f"  O que vi na tela da RGE: {self.o_que_tem_na_tela()}")
             raise RuntimeError("a UC não apareceu na lista de unidades do titular")
         # Como na gravação: clica no texto "Número da UC: ..." e marca o botão do cartão
         numero = re.search(r"Número da UC:?\s*([\d.\-]+)", na_tela[uc]).group(1)
@@ -992,6 +1035,18 @@ def encontrar_ucs(cpfl: "AgenciaCpfl", config, foto: bool = False) -> list[tuple
     esperados = config.getint("cpfl", "titulares", fallback=0)
     listadas = cpfl.listar_ucs([], foto=foto, esperados=esperados)
     achadas = {uc for uc, _, _ in listadas}
+    if not achadas:
+        # lista vazia: um aviso pode ter ficado por cima. Fecha, recarrega e tenta mais uma vez
+        print("\nA lista de unidades da RGE veio vazia. Vou fechar os avisos e tentar de novo.")
+        cpfl._fechar_avisos()
+        try:
+            cpfl.pagina.reload(wait_until="domcontentloaded")
+        except Exception:
+            pass
+        listadas = cpfl.listar_ucs([], foto=foto, esperados=esperados)
+        achadas = {uc for uc, _, _ in listadas}
+        if not achadas:
+            print(f"  O que vi na tela da RGE: {cpfl.o_que_tem_na_tela()}")
     if ucs_do_config:
         # Usa a lista do site (rápido) e só procura pelo filtro as do config.ini que faltaram
         faltaram = [uc for uc in ucs_do_config if uc not in achadas]

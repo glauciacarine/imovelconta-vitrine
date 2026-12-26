@@ -396,6 +396,13 @@ class MarcarPaga(BaseModel):
     paga_em: date | None = None  # opcional: o dia em que foi pago (vazio = paga, sem data)
 
 
+class MostrarCobranca(BaseModel):
+    """Liga/desliga a cobrança de um mês para a moradora de um apartamento."""
+    apartamento_id: int
+    referencia: str
+    mostrar: bool
+
+
 class AlterarValor(BaseModel):
     """Valor novo de uma cobrança, digitado à mão: "77,59" (0 pode)."""
     valor: str

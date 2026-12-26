@@ -893,6 +893,10 @@ textarea.ng-invalid.ng-touched {
 /* Cobrança do mês: etiqueta e botão de pagamento juntos */
 .pagamento { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .pagamento .botao--pequeno { padding: 2px 8px; font-size: 0.75rem; }
+/* "Mostrar cobrança" no Resumo do mês */
+.mostrar-cobranca { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 0.75rem;
+    font-weight: normal; color: var(--cor-texto-suave); white-space: nowrap; cursor: pointer; }
+.mostrar-cobranca input { margin: 0; }
 /* Botão com cara de link (ex.: "Marcar como conferida") */
 .botao-texto {
     padding: 0; margin-top: 4px; border: 0; background: none; cursor: pointer;

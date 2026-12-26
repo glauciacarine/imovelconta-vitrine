@@ -122,6 +122,14 @@
                 @if (linha.descricao) {
                   <div class="dica">{{ linha.descricao }}</div>
                 }
+                @if (linha.ativo) {
+                  <label class="mostrar-cobranca" title="Desmarque para a moradora não ver a cobrança e a internet deste mês">
+                    <input type="checkbox" [checked]="!ocultas().includes(linha.apartamentoId)"
+                           [disabled]="salvandoMostrar() === linha.apartamentoId"
+                           (change)="mostrarCobranca(linha, $any($event.target).checked)">
+                    Mostrar cobrança
+                  </label>
+                }
               </td>
               <td data-rotulo="Pessoas">{{ linha.pessoas | numeroBr }}</td>
               @for (coluna of colunasMes; track coluna) {
