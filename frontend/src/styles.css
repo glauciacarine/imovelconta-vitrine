@@ -896,13 +896,15 @@ textarea.ng-invalid.ng-touched {
 /* "Mostrar cobrança" no Resumo do mês */
 .mostrar-cobranca { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 0.75rem;
     font-weight: normal; color: var(--cor-texto-suave); white-space: nowrap; cursor: pointer; }
-.mostrar-cobranca input { margin: 0; }
+.mostrar-cobranca input { margin: 0; width: auto; flex: none; }
 /* Botão com cara de link (ex.: "Marcar como conferida") */
 .botao-texto {
     padding: 0; margin-top: 4px; border: 0; background: none; cursor: pointer;
     font: inherit; font-size: 0.8rem; color: var(--cor-primaria); text-decoration: underline;
 }
 .botao-texto { white-space: nowrap; }
+.botao-texto { display: block; }
+.botao-texto--perigo { color: var(--cor-erro); }
 .botao-texto:disabled { opacity: 0.6; cursor: default; }
 .botao-texto:hover, .botao-texto:focus-visible { color: var(--cor-primaria-escura, var(--cor-primaria)); }
 /* Valor que dá para alterar à mão no Resumo do mês: parece texto, sublinhado pontilhado */

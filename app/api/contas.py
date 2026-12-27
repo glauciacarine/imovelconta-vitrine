@@ -882,6 +882,8 @@ def refazer_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(ge
     Aluguel, condomínio, IPTU e internet daquele apartamento: valor e nome de quem mora no mês
     voltam a ser os do cadastro (um ajuste feito à mão nesse apartamento é desfeito); cria o que
     falta e tira o que ele não cobra mais. Água: só o nome. Os outros apartamentos não mudam.
+    Apartamento VAZIO no mês (ninguém mora lá naquele mês, pelo cadastro): sai tudo e fica só
+    a taxa da água (o serviço básico), que fica fora da soma, como nos apartamentos vazios.
     Se alguma cobrança já paga for mudar, devolve 409 pedindo confirmação (confirmar=True);
     confirmada, ela continua marcada como paga.
     """
@@ -898,9 +900,10 @@ def refazer_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(ge
              "Um mês antigo seria refeito com o cadastro de hoje e perderia o histórico daquela época.")
 
     nome = nome_dos_moradores(db, apto.id, referencia)
+    vazio = nome is None  # ninguém mora lá naquele mês
     planos = []  # (tipo, conta ou None, cobrança ou None, valor novo ou None)
     for tipo, coluna in TIPOS_FIXOS.items():
-        if not apto.ativo:
+        if not apto.ativo or vazio:
             valor = None
         elif tipo == "aluguel":
             linha = aluguel_vigente(apto.alugueis, referencia)
@@ -916,6 +919,14 @@ def refazer_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(ge
     nomes_tipo = {"aluguel": "aluguel", "condominio": "condomínio", "iptu": "IPTU", "internet": "internet"}
     pagas = [nomes_tipo[t] for t, _, c, v in planos
              if c is not None and c.paga and (v is None or (c.valor_centavos, c.morador_nome) != (v, nome))]
+    agua = db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == referencia).first()
+    agua_do_apto = next((c for c in agua.cobrancas if c.apartamento_id == apto.id), None) if agua else None
+    so_taxa = None  # vazio: a água fica só com a taxa
+    if vazio and agua_do_apto is not None and agua_do_apto.taxa_centavos is not None \
+            and agua_do_apto.valor_centavos != agua_do_apto.taxa_centavos:
+        so_taxa = agua_do_apto.taxa_centavos
+        if agua_do_apto.paga:
+            pagas.append("água")
     if pagas and not dados.confirmar:
         erro(f"Apto {apto.numero}: {', '.join(pagas)} de {referencia[5:]}/{referencia[:4]} já está(ão) paga(s) "
              "e vai(ão) mudar. Confirme para gerar de novo (continua(m) marcada(s) como paga(s)).", 409)
@@ -945,18 +956,62 @@ def refazer_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(ge
             elif conta.id is not None:
                 db.delete(conta)
 
-    agua = db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == referencia).first()
-    if agua is not None:
-        for cobranca in agua.cobrancas:
-            if cobranca.apartamento_id == apto.id and cobranca.morador_nome != nome:
-                cobranca.morador_nome = nome
-                partes.append("nome na água atualizado")
+    if agua_do_apto is not None:
+        if agua_do_apto.morador_nome != nome:
+            agua_do_apto.morador_nome = nome
+            partes.append("nome na água atualizado")
+        if so_taxa is not None:
+            agua_do_apto.valor_centavos = so_taxa
+            partes.append("água só com a taxa")
         mexidas.append(agua)
 
     db.commit()
-    texto = (f"Apto {apto.numero}: gerado de novo ({', '.join(partes)})." if partes
-             else f"Apto {apto.numero}: já estava igual ao cadastro. Nada mudou.")
+    vazio_txt = " Ninguém mora lá nesse mês: ficou só a taxa da água." if vazio else ""
+    texto = (f"Apto {apto.numero}: gerado de novo ({', '.join(partes)}).{vazio_txt}" if partes
+             else f"Apto {apto.numero}: já estava igual ao cadastro. Nada mudou.{vazio_txt}")
     return {"contas": [em_resposta(c) for c in mexidas], "mensagem": texto}
+
+
+@router.post("/gerar-mes/apagar-apto", response_model=esquemas.GerarMesResultado)
+def apagar_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(get_db)):
+    """Apaga aluguel, condomínio, IPTU e internet de UM apartamento num mês (a água fica).
+
+    Os outros apartamentos não mudam. Se alguma já estiver paga, devolve 409 pedindo confirmação.
+    """
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    apto = db.get(Apartamento, dados.apartamento_id)
+    if apto is None:
+        erro("Apartamento não encontrado.", 404)
+    nomes_tipo = {"aluguel": "aluguel", "condominio": "condomínio", "iptu": "IPTU", "internet": "internet"}
+    achadas = []
+    for tipo in TIPOS_FIXOS:
+        conta = (db.query(Conta)
+                 .filter(Conta.tipo == tipo, Conta.referencia == referencia, Conta.apartamento_id.is_(None))
+                 .first())
+        for c in (conta.cobrancas if conta else []):
+            if c.apartamento_id == apto.id:
+                achadas.append((tipo, conta, c))
+    if not achadas:
+        return {"contas": [], "mensagem": f"Apto {apto.numero}: não havia cobrança para apagar nesse mês."}
+    pagas = [nomes_tipo[t] for t, _, c in achadas if c.paga]
+    if pagas and not dados.confirmar:
+        erro(f"Apto {apto.numero}: {', '.join(pagas)} de {referencia[5:]}/{referencia[:4]} já está(ão) paga(s). "
+             "Confirme para apagar assim mesmo.", 409)
+    mexidas = []
+    for tipo, conta, c in achadas:
+        conta.cobrancas.remove(c)
+        db.delete(c)
+        conta.valor_total_centavos = sum(x.valor_centavos for x in conta.cobrancas)
+        if conta.cobrancas:
+            mexidas.append(conta)
+        else:
+            db.delete(conta)
+    db.commit()
+    itens = ", ".join(dict.fromkeys(nomes_tipo[t] for t, _, _ in achadas))
+    return {"contas": [em_resposta(c) for c in mexidas],
+            "mensagem": f"Apto {apto.numero}: apagado(s) {itens} de {referencia[5:]}/{referencia[:4]}. A água ficou."}
 
 
 @router.post("/cobrancas/{cobranca_id}/paga", response_model=esquemas.Conta)

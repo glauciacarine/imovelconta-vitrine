@@ -77,6 +77,12 @@ function somar(a: number, b: number): number {
   return Math.round(a * 100 + b * 100) / 100;
 }
 
+/** O mês depois de "AAAA-MM". */
+function mesDepois(referencia: string): string {
+  const [ano, mes] = referencia.split('-').map(Number);
+  return mes === 12 ? `${ano + 1}-01` : `${ano}-${String(mes + 1).padStart(2, '0')}`;
+}
+
 @Component({
   selector: 'app-contas',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +110,12 @@ export class Contas implements OnInit {
         // o Resumo abre no último mês com cobrança gerada (não no mês de hoje)
         const ultimo = lista.filter((c) => c.tipo !== 'energia').map((c) => c.referencia).sort().at(-1);
         if (ultimo) this.mesResumo.set(ultimo);
+        // "Gerar cobranças do mês": o último mês gerado; se ele já está todo pago, o mês seguinte
+        if (ultimo && this.formMes.pristine) {
+          const doUltimo = lista.filter((c) => c.referencia === ultimo && c.tipo !== 'energia').flatMap((c) => c.cobrancas);
+          const tudoPago = doUltimo.length > 0 && doUltimo.every((c) => c.paga);
+          this.formMes.controls.referencia.setValue(tudoPago ? mesDepois(ultimo) : ultimo);
+        }
       },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });
@@ -463,7 +475,8 @@ export class Contas implements OnInit {
     if (!confirmar) {
       const pergunta = `Gerar de novo o apto ${linha.numero} em ${mes.split('-').reverse().join('/')}? ` +
         'Aluguel, condomínio, IPTU e internet dele voltam a ser os do cadastro de hoje, com o nome de quem mora lá ' +
-        '(um valor alterado à mão nesse apartamento é desfeito). A água fica como está. Os outros apartamentos não mudam.';
+        '(um valor alterado à mão nesse apartamento é desfeito). Se ninguém morar lá nesse mês, sai tudo e fica só ' +
+        'a taxa da água. Os outros apartamentos não mudam.';
       if (!(await this.dialogo.confirmar(pergunta, { botao: 'Gerar de novo' }))) return;
     }
     this.refazendoApto.set(linha.apartamentoId);
@@ -477,6 +490,37 @@ export class Contas implements OnInit {
         this.refazendoApto.set(null);
         if (erro?.status === 409 && (await this.dialogo.confirmar(mensagemDeErro(erro), { botao: 'Gerar de novo assim mesmo' }))) {
           void this.refazerApto(linha, true);
+          return;
+        }
+        if (erro?.status !== 409) this.dialogo.erro(mensagemDeErro(erro));
+      },
+    });
+  }
+
+  /** O apartamento tem aluguel, condomínio, IPTU ou internet no mês (dá para apagar). */
+  temCobrancaParaApagar(linha: LinhaResumo): boolean {
+    return !!(linha.cobrancas.aluguel?.length || linha.cobrancas.condominio?.length ||
+              linha.cobrancas.iptu?.length || linha.internet);
+  }
+
+  async apagarApto(linha: LinhaResumo, confirmar = false): Promise<void> {
+    const mes = this.mesResumo();
+    if (!confirmar) {
+      const pergunta = `Apagar as cobranças do apto ${linha.numero} em ${mes.split('-').reverse().join('/')}? ` +
+        'Saem o aluguel, o condomínio, o IPTU e a internet dele nesse mês. A água fica. Os outros apartamentos não mudam.';
+      if (!(await this.dialogo.confirmar(pergunta, { botao: 'Apagar' }))) return;
+    }
+    this.refazendoApto.set(linha.apartamentoId);
+    this.api.apagarApartamento(mes, linha.apartamentoId, confirmar).subscribe({
+      next: ({ mensagem }) => {
+        this.api.listarContas().subscribe((lista) => this.contas.set(lista));
+        this.refazendoApto.set(null);
+        this.dialogo.sucesso(mensagem);
+      },
+      error: async (erro) => {
+        this.refazendoApto.set(null);
+        if (erro?.status === 409 && (await this.dialogo.confirmar(mensagemDeErro(erro), { botao: 'Apagar assim mesmo' }))) {
+          void this.apagarApto(linha, true);
           return;
         }
         if (erro?.status !== 409) this.dialogo.erro(mensagemDeErro(erro));

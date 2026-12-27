@@ -377,6 +377,12 @@ export class ApiService {
       { referencia, apartamento_id: apartamentoId, confirmar });
   }
 
+  /** Apaga aluguel, condomínio, IPTU e internet de um apartamento no mês (a água fica). */
+  apagarApartamento(referencia: string, apartamentoId: number, confirmar = false): Observable<GerarMesResultado> {
+    return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes/apagar-apto`,
+      { referencia, apartamento_id: apartamentoId, confirmar });
+  }
+
   refazerCobrancasDoMes(referencia: string, vencimento: string): Observable<GerarMesResultado> {
     return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes/refazer`, { referencia, vencimento });
   }
