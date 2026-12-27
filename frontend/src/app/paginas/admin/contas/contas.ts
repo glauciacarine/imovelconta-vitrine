@@ -455,6 +455,35 @@ export class Contas implements OnInit {
     });
   }
 
+  /** Gera de novo só um apartamento no mês do resumo, com o cadastro de hoje. */
+  protected readonly refazendoApto = signal<number | null>(null);
+
+  async refazerApto(linha: LinhaResumo, confirmar = false): Promise<void> {
+    const mes = this.mesResumo();
+    if (!confirmar) {
+      const pergunta = `Gerar de novo o apto ${linha.numero} em ${mes.split('-').reverse().join('/')}? ` +
+        'Aluguel, condomínio, IPTU e internet dele voltam a ser os do cadastro de hoje, com o nome de quem mora lá ' +
+        '(um valor alterado à mão nesse apartamento é desfeito). A água fica como está. Os outros apartamentos não mudam.';
+      if (!(await this.dialogo.confirmar(pergunta, { botao: 'Gerar de novo' }))) return;
+    }
+    this.refazendoApto.set(linha.apartamentoId);
+    this.api.refazerApartamento(mes, linha.apartamentoId, confirmar).subscribe({
+      next: ({ mensagem }) => {
+        this.api.listarContas().subscribe((lista) => this.contas.set(lista));
+        this.refazendoApto.set(null);
+        this.dialogo.sucesso(mensagem);
+      },
+      error: async (erro) => {
+        this.refazendoApto.set(null);
+        if (erro?.status === 409 && (await this.dialogo.confirmar(mensagemDeErro(erro), { botao: 'Gerar de novo assim mesmo' }))) {
+          void this.refazerApto(linha, true);
+          return;
+        }
+        if (erro?.status !== 409) this.dialogo.erro(mensagemDeErro(erro));
+      },
+    });
+  }
+
   /** Última coluna do resumo: a cobrança do mês + a internet. */
   protected totalComInternet(linha: LinhaResumo): number {
     return valorExato(linha.totalMes + (linha.internet?.valor ?? 0));

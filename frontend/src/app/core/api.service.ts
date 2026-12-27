@@ -371,6 +371,12 @@ export class ApiService {
   }
 
   /** Gera de novo as cobranças de um mês que já existem, atualizando valores e nomes. */
+  /** Gera de novo só um apartamento no mês (confirmar: pode mexer em cobrança já paga). */
+  refazerApartamento(referencia: string, apartamentoId: number, confirmar = false): Observable<GerarMesResultado> {
+    return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes/refazer-apto`,
+      { referencia, apartamento_id: apartamentoId, confirmar });
+  }
+
   refazerCobrancasDoMes(referencia: string, vencimento: string): Observable<GerarMesResultado> {
     return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes/refazer`, { referencia, vencimento });
   }

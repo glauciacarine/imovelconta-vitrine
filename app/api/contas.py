@@ -875,6 +875,90 @@ def refazer_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get
     return {"contas": [em_resposta(c) for c in contas_mexidas], "mensagem": texto}
 
 
+@router.post("/gerar-mes/refazer-apto", response_model=esquemas.GerarMesResultado)
+def refazer_um_apartamento(dados: esquemas.RefazerApto, db: Session = Depends(get_db)):
+    """Gera de novo, com o cadastro de hoje, só as cobranças de UM apartamento num mês.
+
+    Aluguel, condomínio, IPTU e internet daquele apartamento: valor e nome de quem mora no mês
+    voltam a ser os do cadastro (um ajuste feito à mão nesse apartamento é desfeito); cria o que
+    falta e tira o que ele não cobra mais. Água: só o nome. Os outros apartamentos não mudam.
+    Se alguma cobrança já paga for mudar, devolve 409 pedindo confirmação (confirmar=True);
+    confirmada, ela continua marcada como paga.
+    """
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    apto = db.get(Apartamento, dados.apartamento_id)
+    if apto is None:
+        erro("Apartamento não encontrado.", 404)
+    hoje = date.today()
+    mes_passado = f"{hoje.year - 1}-12" if hoje.month == 1 else f"{hoje.year}-{hoje.month - 1:02d}"
+    if referencia < mes_passado:
+        erro("Só dá para gerar de novo o mês passado, o atual e os próximos. "
+             "Um mês antigo seria refeito com o cadastro de hoje e perderia o histórico daquela época.")
+
+    nome = nome_dos_moradores(db, apto.id, referencia)
+    planos = []  # (tipo, conta ou None, cobrança ou None, valor novo ou None)
+    for tipo, coluna in TIPOS_FIXOS.items():
+        if not apto.ativo:
+            valor = None
+        elif tipo == "aluguel":
+            linha = aluguel_vigente(apto.alugueis, referencia)
+            valor = linha.valor_centavos if linha and linha.valor_centavos else None
+        else:
+            valor = getattr(apto, coluna) or None
+        conta = (db.query(Conta)
+                 .filter(Conta.tipo == tipo, Conta.referencia == referencia, Conta.apartamento_id.is_(None))
+                 .first())
+        cobranca = next((c for c in conta.cobrancas if c.apartamento_id == apto.id), None) if conta else None
+        planos.append((tipo, conta, cobranca, valor))
+
+    nomes_tipo = {"aluguel": "aluguel", "condominio": "condomínio", "iptu": "IPTU", "internet": "internet"}
+    pagas = [nomes_tipo[t] for t, _, c, v in planos
+             if c is not None and c.paga and (v is None or (c.valor_centavos, c.morador_nome) != (v, nome))]
+    if pagas and not dados.confirmar:
+        erro(f"Apto {apto.numero}: {', '.join(pagas)} de {referencia[5:]}/{referencia[:4]} já está(ão) paga(s) "
+             "e vai(ão) mudar. Confirme para gerar de novo (continua(m) marcada(s) como paga(s)).", 409)
+
+    mexidas, partes = [], []
+    for tipo, conta, cobranca, valor in planos:
+        if valor is None:
+            if cobranca is not None:
+                conta.cobrancas.remove(cobranca)
+                db.delete(cobranca)
+                partes.append(f"{nomes_tipo[tipo]} retirado")
+        else:
+            if conta is None:
+                conta = Conta(tipo=tipo, referencia=referencia, vencimento=vencimento_do_mes(referencia),
+                              valor_total_centavos=0, arquivo="", apartamento_id=None)
+                db.add(conta)
+            if cobranca is None:
+                conta.cobrancas.append(Cobranca(apartamento_id=apto.id, valor_centavos=valor, morador_nome=nome))
+                partes.append(f"{nomes_tipo[tipo]} criado")
+            elif (cobranca.valor_centavos, cobranca.morador_nome) != (valor, nome):
+                cobranca.valor_centavos, cobranca.morador_nome = valor, nome
+                partes.append(f"{nomes_tipo[tipo]} atualizado")
+        if conta is not None:
+            conta.valor_total_centavos = sum(c.valor_centavos for c in conta.cobrancas)
+            if conta.cobrancas:
+                mexidas.append(conta)
+            elif conta.id is not None:
+                db.delete(conta)
+
+    agua = db.query(Conta).filter(Conta.tipo == "agua", Conta.referencia == referencia).first()
+    if agua is not None:
+        for cobranca in agua.cobrancas:
+            if cobranca.apartamento_id == apto.id and cobranca.morador_nome != nome:
+                cobranca.morador_nome = nome
+                partes.append("nome na água atualizado")
+        mexidas.append(agua)
+
+    db.commit()
+    texto = (f"Apto {apto.numero}: gerado de novo ({', '.join(partes)})." if partes
+             else f"Apto {apto.numero}: já estava igual ao cadastro. Nada mudou.")
+    return {"contas": [em_resposta(c) for c in mexidas], "mensagem": texto}
+
+
 @router.post("/cobrancas/{cobranca_id}/paga", response_model=esquemas.Conta)
 def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depends(get_db)):
     cobranca = db.get(Cobranca, cobranca_id)

@@ -487,6 +487,13 @@ class GerarMes(BaseModel):
     vencimento: str | None = None
 
 
+class RefazerApto(BaseModel):
+    """Gerar de novo só um apartamento num mês. confirmar=True: pode mexer em cobrança já paga."""
+    referencia: str
+    apartamento_id: int
+    confirmar: bool = False
+
+
 class GerarMesResultado(BaseModel):
     contas: list[Conta]
     mensagem: str

@@ -130,6 +130,10 @@
                     Mostrar cobrança
                   </label>
                 }
+                <button type="button" class="botao-texto" [disabled]="refazendoApto() === linha.apartamentoId"
+                        (click)="refazerApto(linha)" [attr.aria-label]="'Gerar de novo o apto ' + linha.numero">
+                  {{ refazendoApto() === linha.apartamentoId ? 'Gerando...' : 'Gerar de novo este apto' }}
+                </button>
               </td>
               <td data-rotulo="Pessoas">{{ linha.pessoas | numeroBr }}</td>
               @for (coluna of colunasMes; track coluna) {
