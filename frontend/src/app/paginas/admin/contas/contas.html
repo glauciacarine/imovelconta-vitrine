@@ -123,21 +123,21 @@
                   <div class="dica">{{ linha.descricao }}</div>
                 }
                 @if (linha.ativo) {
-                  <label class="mostrar-cobranca" title="Desmarque para a moradora não ver a cobrança e a internet deste mês">
+                  <label class="mostrar-cobranca" title="Mostrar cobrança: desmarque para a moradora não ver a cobrança e a internet deste mês">
                     <input type="checkbox" [checked]="!ocultas().includes(linha.apartamentoId)"
                            [disabled]="salvandoMostrar() === linha.apartamentoId"
                            (change)="mostrarCobranca(linha, $any($event.target).checked)">
-                    Mostrar cobrança
+                    MOSTRAR
                   </label>
                 }
                 <button type="button" class="botao-texto" [disabled]="refazendoApto() === linha.apartamentoId"
-                        (click)="refazerApto(linha)" [attr.aria-label]="'Gerar de novo o apto ' + linha.numero">
-                  {{ refazendoApto() === linha.apartamentoId ? 'Aguarde...' : 'Gerar de novo este apto' }}
+                        (click)="refazerApto(linha)" [attr.aria-label]="'Gerar de novo o apto ' + linha.numero" title="Gerar de novo este apto">
+                  {{ refazendoApto() === linha.apartamentoId ? 'AGUARDE...' : 'GERAR DE NOVO' }}
                 </button>
                 @if (temCobrancaParaApagar(linha)) {
                   <button type="button" class="botao-texto botao-texto--perigo" [disabled]="refazendoApto() === linha.apartamentoId"
-                          (click)="apagarApto(linha)" [attr.aria-label]="'Apagar as cobranças do apto ' + linha.numero">
-                    Apagar cobranças deste apto
+                          (click)="apagarApto(linha)" [attr.aria-label]="'Apagar as cobranças do apto ' + linha.numero" title="Apagar as cobranças deste apto">
+                    APAGAR
                   </button>
                 }
               </td>

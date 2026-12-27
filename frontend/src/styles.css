@@ -905,6 +905,7 @@ textarea.ng-invalid.ng-touched {
 .botao-texto { white-space: nowrap; }
 .botao-texto { display: block; }
 .botao-texto--perigo { color: var(--cor-erro); }
+.mostrar-cobranca, .tabela-resumo .botao-texto { font-size: 0.7rem; letter-spacing: 0.02em; }
 .botao-texto:disabled { opacity: 0.6; cursor: default; }
 .botao-texto:hover, .botao-texto:focus-visible { color: var(--cor-primaria-escura, var(--cor-primaria)); }
 /* Valor que dá para alterar à mão no Resumo do mês: parece texto, sublinhado pontilhado */
