@@ -113,18 +113,24 @@ Boa hora para conferir: alguns dias depois do vencimento, para o pagamento já a
 senha do ImovelConta **uma vez** e fica conectado enquanto a janela estiver aberta (a senha fica
 só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 
-1. **Luz:** baixa as contas do mês, confere se estão pagas e manda tudo ao ImovelConta (os PDFs e
-   a situação de cada uma), com o Chrome aberto uma vez só. Pode rodar o mesmo mês de novo, uns
-   dias depois: o que já foi baixado não é baixado outra vez; ele só confere e envia;
-2. **Luz de um apartamento:** pergunta o apartamento e o mês, confere na RGE se a conta está
-   paga e atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar
-   lançada). Se o mês não estiver na UC atual, procura na UC anterior do cadastro;
-3. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
+1. **Luz, todas:** baixa as contas do mês, confere se estão pagas e manda tudo ao ImovelConta (os
+   PDFs e a situação de cada uma), com o Chrome aberto uma vez só. Pode rodar o mesmo mês de novo,
+   uns dias depois: o que já foi baixado não é baixado outra vez; ele só confere e envia;
+2. **Luz de um apartamento, baixar:** pergunta o apartamento e o mês, baixa só aquela conta na
+   RGE, confere se está paga e manda ao ImovelConta (lista também os apartamentos inativos, porque
+   apartamento vazio também recebe conta de luz). Se o mês não estiver na UC atual, tenta a anterior;
+3. **Luz de um apartamento, só conferir:** pergunta o apartamento e o mês, confere na RGE se a
+   conta está paga e atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já
+   precisa estar lançada). Se o mês não estiver na UC atual, procura na UC anterior do cadastro;
+4. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
    **aguardando a sua aprovação** em Contas do mês (a fatura de novembro entra na cobrança de
    dezembro). Ela só entra nas cobranças quando você clicar em Aprovar. Depois manda a situação;
-4. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
+5. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
    atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar lançada);
-5. abre a pasta das contas;
+6. abre a pasta das contas;
+0. sai.
+
+Os PDFs da luz ficam como `UC 123456789012 - 101 - 2026-12.pdf` (com o apto, pelo cadastro).
 
 Em qualquer pergunta depois de escolher a opção (o mês, o apartamento), digite **0** para
 voltar ao menu sem fazer nada.
@@ -134,7 +140,6 @@ colocarem por cima da página (pelo "X", "Fechar", "Agora não"... ou com Esc), 
 botões que fazem alguma coisa (pagar, cadastrar, aceitar). Se mesmo assim não conseguir, o
 programa escreve **"O que vi na tela da RGE/CORSAN: ..."** com o título do aviso e os nomes dos
 botões, sem nenhum número.
-0. sai.
 
 Ele usa o Python do projeto (`..\imovelconta\.venv`) e pergunta o mês (Enter = mês passado).
 Os scripts continuam funcionando sozinhos, pela linha de comando (veja acima).
@@ -156,7 +161,7 @@ O código vem do GitHub; o `config.ini` (com senhas) **não**: copie do notebook
 1. Instale o **Python** (python.org, marque "Add python.exe to PATH"), o **Git** e o **Google Chrome**.
 2. No PowerShell, na pasta onde quer guardar (ex.: Documentos):
    ```
-   git clone https://github.com/glauciacarine/imovelconta-automacao.git automacao-contas
+   git clone https://github.com/SEU_USUARIO/SEU_REPOSITORIO_DA_AUTOMACAO.git automacao-contas
    cd automacao-contas
    python -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt

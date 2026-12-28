@@ -541,7 +541,11 @@ def enviar(config, arquivos: list[tuple[Path, str]], site: "ImovelConta | None" 
             print(f"  ✓ {arquivo.name}: apto {resposta.get('apartamento_numero')} ({mes})")
             anotar(registro, str(arquivo))
         except RuntimeError as falha:
-            print(f"  ✗ {arquivo.name}: {falha}")
+            if "já tem conta de luz neste mês" in str(falha):
+                print(f"  = {arquivo.name}: já estava no ImovelConta")
+                anotar(registro, str(arquivo))
+            else:
+                print(f"  ✗ {arquivo.name}: {falha}")
 
 
 def arquivos_da_pasta(config, mes: str) -> list[tuple[Path, str]]:

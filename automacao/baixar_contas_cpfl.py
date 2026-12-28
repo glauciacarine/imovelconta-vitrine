@@ -42,6 +42,7 @@ from buscar_contas_luz import (
     enviar,
     ler_registro,
     mes_anterior,
+    nome_seguro,
 )
 
 SITE = "https://www.cpfl.com.br/"
@@ -1085,6 +1086,42 @@ class Baixador:
         self.ja_baixados = ler_registro(self.registro)
         self.novos: list[tuple[Path, str]] = []
         self._anteriores: dict[str, list[str]] | None = None
+        self._aptos: dict[str, str] | None = None
+
+    def apto_da_uc(self, uc: str) -> str | None:
+        """O número do apartamento da UC (pelo cadastro do ImovelConta; atual ou anterior)."""
+        if self._aptos is None:
+            self._aptos = {}
+            try:
+                self.site = self.site or conectar(self.config)
+                for apto in self.site.apartamentos():
+                    for campo in ("instalacao_rge", "instalacao_rge_anterior"):
+                        numero_uc = re.sub(r"\D", "", apto.get(campo) or "")
+                        if numero_uc:
+                            self._aptos.setdefault(numero_uc, str(apto.get("numero")))
+            except (SystemExit, RuntimeError, OSError) as falha:
+                print(f"  ! Não consegui ver os apartamentos no ImovelConta ({falha}): o nome do PDF fica sem o apto")
+        return self._aptos.get(re.sub(r"\D", "", uc))
+
+    def arquivo_da_uc(self, uc: str) -> Path:
+        """ "UC 123456789012 - 101 - 2026-12.pdf" (sem o apto, se ele não estiver no cadastro).
+
+        Um PDF do mesmo mês com o nome antigo ("UC ... - 2026-12.pdf") passa a ter o nome novo."""
+        mes, pasta = self.mes, self.pasta_mes
+        apto = self.apto_da_uc(uc)
+        antigo = pasta / f"UC {uc} - {mes}.pdf"
+        if not apto:
+            return antigo
+        novo = pasta / nome_seguro(f"UC {uc} - {apto} - {mes}.pdf")
+        if antigo.exists() and not novo.exists():
+            try:
+                antigo.rename(novo)
+            except OSError:
+                return antigo
+            enviados = PASTA_SCRIPT / "enviados.txt"  # já enviado com o nome antigo: continua enviado
+            if str(antigo) in ler_registro(enviados):
+                anotar(enviados, str(novo))
+        return novo
 
     def ucs_anteriores(self, uc: str) -> list[str]:
         """UC anterior cadastrada no ImovelConta (busca uma vez só, quando um PDF vem com outro número)."""
@@ -1110,7 +1147,8 @@ class Baixador:
         falharam = []
         for uc in ucs:
             chave = f"conta|{uc}|{mes}"
-            if chave in self.ja_baixados and (pasta_mes / f"UC {uc} - {mes}.pdf").exists():
+            destino = self.arquivo_da_uc(uc)
+            if chave in self.ja_baixados and destino.exists():
                 print(f"  UC {uc}: já baixada antes")
                 continue
             try:
@@ -1135,13 +1173,12 @@ class Baixador:
                 falharam.append(uc)
                 continue
             pasta_mes.mkdir(parents=True, exist_ok=True)
-            destino = pasta_mes / f"UC {uc} - {mes}.pdf"
             destino.write_bytes(conteudo)
             anotar(self.registro, chave)
             self.ja_baixados.add(chave)
             self.novos.append((destino, mes))
             aviso = "  (atenção: não achei o mês no PDF; confira)" if e_do_mes is False else ""
-            print(f"  ✓ UC {uc}: salvo{aviso}")
+            print(f"  ✓ UC {uc}: salvo como {destino.name}{aviso}")
             time.sleep(2)  # uma pausa entre as unidades
         return falharam
 

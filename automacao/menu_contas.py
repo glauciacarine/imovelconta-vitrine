@@ -6,15 +6,16 @@ Se o site encerrar a sessão no meio (por exemplo, o servidor reiniciou), o prog
 entra de novo sozinho.
 
 Opções:
-  1 - Luz: baixa os PDFs do mês, confere se estão pagos e manda tudo ao ImovelConta,
+  1 - Luz, todas: baixa os PDFs do mês, confere se estão pagos e manda tudo ao ImovelConta,
       com o Chrome aberto uma vez só (um login na RGE). Pode rodar o mesmo mês de novo:
       o que já foi baixado não é baixado outra vez; só confere a situação e envia.
-  2 - Luz de um apartamento: confere na RGE se a conta de um mês está paga e atualiza
+  2 - Luz de um apartamento: baixa a conta de um mês, confere se está paga e manda ao ImovelConta.
+  3 - Luz de um apartamento: só confere na RGE se a conta de um mês está paga e atualiza
       a situação no ImovelConta (não baixa nem envia o PDF).
-  3 - Água: baixa a conta da CORSAN, deixa aguardando a sua aprovação no ImovelConta e confere se está paga.
-  4 - Água: só confere na CORSAN se a conta do mês está paga e atualiza o ImovelConta
+  4 - Água: baixa a conta da CORSAN, deixa aguardando a sua aprovação no ImovelConta e confere se está paga.
+  5 - Água: só confere na CORSAN se a conta do mês está paga e atualiza o ImovelConta
       (não baixa nem envia o PDF).
-  5 - Abre a pasta das contas.
+  6 - Abre a pasta das contas.
   0 - Sai.
 
 Em qualquer pergunta depois de escolher a opção (mês, apartamento), digitar 0 volta ao menu.
@@ -28,7 +29,7 @@ from datetime import date
 
 from baixar_conta_agua import agua_do_mes, conferir_uma_agua
 from baixar_contas_cpfl import AgenciaCpfl, Baixador, encontrar_ucs
-from buscar_contas_luz import NOMES_SITUACAO, PASTA_SCRIPT, conectar, enviar_situacoes, mes_anterior
+from buscar_contas_luz import NOMES_SITUACAO, PASTA_SCRIPT, conectar, enviar, enviar_situacoes, mes_anterior
 from conferir_contas_cpfl import conferir_do_mes, resumo_e_planilha, situacoes_para_enviar
 
 CIANO, VERDE, AMARELO, VERMELHO, NORMAL = "\033[96m", "\033[92m", "\033[93m", "\033[91m", "\033[0m"
@@ -98,9 +99,12 @@ def so_digitos(texto) -> str:
     return re.sub(r"\D", "", texto or "")
 
 
-def escolher_apartamento(site) -> tuple[str, list[str]]:
-    """Pergunta o apartamento e devolve (número, [UC atual, UC anterior se houver])."""
-    aptos = [a for a in site.apartamentos() if a.get("ativo") and so_digitos(a.get("instalacao_rge"))]
+def escolher_apartamento(site, inativos: bool = False) -> tuple[str, list[str]]:
+    """Pergunta o apartamento e devolve (número, [UC atual, UC anterior se houver]).
+
+    inativos=True: lista também os apartamentos inativos (vazio também recebe conta de luz)."""
+    aptos = [a for a in site.apartamentos()
+             if (inativos or a.get("ativo")) and so_digitos(a.get("instalacao_rge"))]
     if not aptos:
         raise SystemExit("Nenhum apartamento ativo tem o número da instalação da RGE no cadastro.")
     numeros = {str(a["numero"]).strip().lower(): a for a in aptos}
@@ -116,6 +120,38 @@ def escolher_apartamento(site) -> tuple[str, list[str]]:
                 ucs.append(anterior)  # mês antigo pode estar na UC anterior
             return str(apto["numero"]), ucs
         print(f"{AMARELO}Digite um dos números da lista acima, ou 0 para voltar ao menu.{NORMAL}")
+
+
+def baixar_uma_luz(config, site) -> None:
+    """Baixa a conta de luz de UM apartamento num mês, confere se está paga e manda ao ImovelConta."""
+    numero, ucs_do_apto = escolher_apartamento(site, inativos=True)
+    mes = pedir_mes()
+    baixador = Baixador(config, mes, site)
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    resultados, baixada = [], None
+    try:
+        cpfl.esperar_login()
+        achadas = {uc for uc, _, _ in encontrar_ucs(cpfl, config)}
+        candidatas = [uc for uc in ucs_do_apto if uc in achadas] or ucs_do_apto
+        for uc in candidatas:  # primeiro a UC atual; se não achar o mês, a anterior
+            print(f"\n{CIANO}== Baixando a conta de {mes} do apartamento {numero}{NORMAL}")
+            if not baixador.baixar_lista(cpfl, [uc]):  # nada falhou
+                baixada = uc
+                print(f"\n{CIANO}== Conferindo se está paga{NORMAL}")
+                resultados = conferir_do_mes(cpfl, mes, [uc])
+                break
+    finally:
+        cpfl.fechar()
+
+    if not baixada:
+        print(f"\n{AMARELO}Não consegui baixar na RGE a conta de {mes} do apartamento {numero} (veja as mensagens acima).{NORMAL}")
+        return
+    print(f"\n{CIANO}== Mandando ao ImovelConta{NORMAL}")
+    arquivo = baixador.arquivo_da_uc(baixada)
+    enviar(config, [(arquivo, mes)], site)
+    if resultados:
+        enviar_situacoes(config, situacoes_para_enviar(mes, resultados), site)
+    print(f"\n{VERDE}Pronto: conta de luz de {mes} do apartamento {numero} ({arquivo.name}).{NORMAL}")
 
 
 def conferir_uma_luz(config, site) -> None:
@@ -171,30 +207,37 @@ def main() -> None:
         print(f"{VERDE}  Conectada ao ImovelConta como {site.usuario}{NORMAL}")
         print(f"{CIANO}=============================================={NORMAL}")
         print()
-        print("  1 - Luz: baixar, conferir se está paga e mandar ao ImovelConta")
-        print("  2 - Luz de um apartamento: só conferir se está paga e atualizar o ImovelConta")
-        print("  3 - Água: baixar a conta, mandar para a sua aprovação no ImovelConta e conferir se está paga")
-        print("  4 - Água: só conferir se está paga e atualizar o ImovelConta")
-        print("  5 - Abrir a pasta das contas")
+        print("  LUZ")
+        print("  1 - Luz, todas: baixar, conferir se estão pagas e mandar ao ImovelConta")
+        print("  2 - Luz de um apartamento: baixar, conferir se está paga e mandar ao ImovelConta")
+        print("  3 - Luz de um apartamento: só conferir se está paga e atualizar o ImovelConta")
+        print()
+        print("  ÁGUA")
+        print("  4 - Água: baixar a conta, mandar para a sua aprovação no ImovelConta e conferir se está paga")
+        print("  5 - Água: só conferir se está paga e atualizar o ImovelConta")
+        print()
+        print("  6 - Abrir a pasta das contas")
         print("  0 - Sair")
         print()
         opcao = input("Escolha: ").strip()
         if opcao == "0":
             return
-        if opcao == "5":
+        if opcao == "6":
             abrir_pasta()
             continue
-        if opcao not in ("1", "2", "3", "4"):
+        if opcao not in ("1", "2", "3", "4", "5"):
             print(f"{AMARELO}Opção inválida.{NORMAL}")
             input("Aperte Enter para voltar ao menu")
             continue
 
         try:
-            if opcao == "2":
-                conferir_uma_luz(config, site)
-            elif opcao == "1":
+            if opcao == "1":
                 luz_completa(config, site, pedir_mes())
-            elif opcao == "4":
+            elif opcao == "2":
+                baixar_uma_luz(config, site)
+            elif opcao == "3":
+                conferir_uma_luz(config, site)
+            elif opcao == "5":
                 if not conferir_uma_agua(config, pedir_mes(), site=site):
                     print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
             elif not agua_do_mes(config, pedir_mes(), enviar=True, site=site):
