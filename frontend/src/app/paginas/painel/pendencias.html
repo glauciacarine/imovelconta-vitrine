@@ -129,10 +129,10 @@
       </div>
     }
 
-    @if (concessionariaEmAtraso().length) {
+    @if (luzEmAberto().length) {
       <h3 class="pendencias__titulo">
-        Contas de luz e água não pagas
-        <span class="dica">· conferidas no site da RGE e da CORSAN</span>
+        Contas de luz não pagas
+        <span class="dica">· conferidas no site da RGE</span>
       </h3>
       <div class="tabela-rolagem">
         <table class="tabela-cartoes tabela-compacta">
@@ -140,11 +140,11 @@
             <tr><th>Mês</th><th>Conta</th><th>Valor</th><th>Vencimento</th><th>Conferido em</th></tr>
           </thead>
           <tbody>
-            @for (conta of concessionariaEmAtraso(); track conta.id) {
+            @for (conta of luzEmAberto(); track conta.id) {
               <tr>
                 <td data-rotulo="Mês">{{ conta.referencia | mesBr }}</td>
                 <td data-rotulo="Conta">
-                  <strong>{{ conta.tipo === 'energia' ? 'Luz · apto ' + conta.apartamento_numero : 'Água (CORSAN)' }}</strong>
+                  <strong>Luz · apto {{ conta.apartamento_numero }}</strong>
                 </td>
                 <td data-rotulo="Valor" class="valor-contas">{{ conta.valor_total ? (conta.valor_total | reais) : '–' }}</td>
                 <td data-rotulo="Vencimento">

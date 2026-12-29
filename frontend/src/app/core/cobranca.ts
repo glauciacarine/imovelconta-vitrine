@@ -8,6 +8,8 @@
  *   do mês anterior (novembro) e o aluguel e o IPTU de dezembro.
  * - A conta de luz continua com o mês da conta da RGE (o consumo).
  */
+import { Conta } from './modelos';
+import { compararValores } from './ordenacao';
 
 /** O valor exato, em centavos: 980.74 → 980.74. Só tira o "erro de conta" do computador
  *  (0.1 + 0.2 = 0.30000000000000004 vira 0.3); não arredonda o dinheiro. */
@@ -74,4 +76,20 @@ export function dataDeHoje(): string {
 /** O acesso acaba no dia seguinte à data de saída (a pessoa entra até o próprio dia). */
 export function acessoEncerrado(dataSaida: string | null | undefined): boolean {
   return !!dataSaida && dataSaida < dataDeHoje();
+}
+
+/**
+ * Contas de luz em aberto ou em atraso no site da RGE, para o bloco das Pendências.
+ * Por apartamento, em ordem crescente (o condomínio no fim); no mesmo apartamento, do mês
+ * mais antigo para o mais novo. "Paga", "Conta mínima" e não conferida ficam de fora.
+ */
+export function luzNaoPaga<T extends Pick<Conta, 'tipo' | 'referencia' | 'situacao' | 'apartamento_numero'>>(
+  contas: readonly T[],
+): T[] {
+  return contas
+    .filter((c) => c.tipo === 'energia' && (c.situacao === 'aberto' || c.situacao === 'atraso'))
+    .sort(
+      (a, b) =>
+        compararValores(a.apartamento_numero ?? '', b.apartamento_numero ?? '') || a.referencia.localeCompare(b.referencia),
+    );
 }

@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PagarComData } from '../../compartilhado/pagar-com-data';
 import { ApiService } from '../../core/api.service';
 import { Dialogo } from '../../core/dialogo.service';
-import { faltaPagar, mesAnterior, mesDeHoje, motivoForaDaSoma, valorExato, vencimentoDoMes } from '../../core/cobranca';
+import { faltaPagar, luzNaoPaga, mesAnterior, mesDeHoje, motivoForaDaSoma, valorExato, vencimentoDoMes } from '../../core/cobranca';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
 import { Apartamento, AvisoReajuste, Cobranca, Conta, PagamentoInformado, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
@@ -159,12 +159,8 @@ export class Pendencias implements OnInit {
     );
   });
 
-  /** Contas de luz e água que o site da concessionária mostra em aberto ou em atraso. */
-  protected readonly concessionariaEmAtraso = computed<Conta[]>(() =>
-    this.contas()
-      .filter((c) => (c.tipo === 'energia' || c.tipo === 'agua') && (c.situacao === 'aberto' || c.situacao === 'atraso'))
-      .sort((a, b) => a.referencia.localeCompare(b.referencia) || ordem(a.apartamento_numero ?? '', b.apartamento_numero ?? '')),
-  );
+  /** Contas de luz que o site da RGE mostra em aberto ou em atraso, por apartamento. */
+  protected readonly luzEmAberto = computed<Conta[]>(() => luzNaoPaga(this.contas()));
 
   // Somas sempre exatas
   protected readonly faltaMes = computed(() => valorExato(this.mesesEmAberto().reduce((s, m) => somar(s, m.falta), 0)));
@@ -200,7 +196,7 @@ export class Pendencias implements OnInit {
       !this.carregando() &&
       !this.mesesEmAberto().length &&
       !this.internetEmAberto().length &&
-      !this.concessionariaEmAtraso().length &&
+      !this.luzEmAberto().length &&
       !this.tarefas().length &&
       !this.pedidos.quantidade() &&
       !this.informados().length &&

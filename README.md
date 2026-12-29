@@ -37,7 +37,7 @@ um painel próprio, sem expor os dados dos outros.
 
 **Administração**
 - **Contas do mês:** gera as cobranças (aluguel, condomínio, IPTU e internet), lê o PDF da conta de água e mostra a divisão antes de lançar, recebe as contas de luz em lote (o apartamento é reconhecido pelo número da instalação no PDF), marca pagamentos.
-- **Pendências:** cobranças em aberto, contas de luz e água não pagas na concessionária, contas que faltam lançar, pedidos de nova senha e avisos de reajuste de aluguel.
+- **Pendências:** cobranças em aberto, contas de luz não pagas na distribuidora, contas que faltam lançar, pedidos de nova senha e avisos de reajuste de aluguel.
 - **Histórico** por apartamento, por mês ou por morador(a), com planilha para Excel e versão para imprimir.
 - **Histórico de contas** em três abas: cobranças do mês e internet, **contas de luz** (valor, vencimento, situação na distribuidora e PDF) e **contas de água** do prédio. Filtros por mês, apartamento e morador(a); quem trocou de apartamento aparece com as contas dos dois. Apartamento vazio, de uso próprio e condomínio ficam "fora da soma", sem virar pendência.
 - **Apartamentos**, com um menu próprio em quatro partes: **Dados** (com a área somada dos cômodos), **Valores** (com o **histórico do aluguel**, o mês em que cada valor passa a valer e o aviso do próximo reajuste), **Medidas** (m², 3 casas decimais) e **Itens emprestados** por categoria. A instalação de luz guarda também o **número antigo**, para as contas de antes da troca.
