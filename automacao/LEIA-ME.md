@@ -122,12 +122,15 @@ só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 3. **Luz de um apartamento, só conferir:** pergunta o apartamento e o mês, confere na RGE se a
    conta está paga e atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já
    precisa estar lançada). Se o mês não estiver na UC atual, procura na UC anterior do cadastro;
-4. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
+4. **Luz, todas, só conferir:** pergunta o mês, confere na RGE se as contas de todas as unidades
+   (as mesmas da opção 1) estão pagas e atualiza a situação de cada uma no ImovelConta. Não baixa
+   nem envia nenhum PDF (as contas já precisam estar lançadas);
+5. **Água:** baixa a conta e manda ao ImovelConta, que mostra a divisão e deixa a conta
    **aguardando a sua aprovação** em Contas do mês (a fatura de novembro entra na cobrança de
    dezembro). Ela só entra nas cobranças quando você clicar em Aprovar. Depois manda a situação;
-5. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
+6. **Água, só conferir:** pergunta o mês da fatura, confere na CORSAN se a conta está paga e
    atualiza a situação no ImovelConta. Não baixa nem envia o PDF (a conta já precisa estar lançada);
-6. abre a pasta das contas;
+7. abre a pasta das contas;
 0. sai.
 
 Os PDFs da luz ficam como `UC 123456789012 - 101 - 2026-12.pdf` (com o apto, pelo cadastro).

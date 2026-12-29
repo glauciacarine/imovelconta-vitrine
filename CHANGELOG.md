@@ -16,6 +16,7 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 - **Conta de água para aprovar:** a automação manda a conta da Corsan para a aprovação da administração (Aprovar, Descartar ou Ver o PDF).
 - **Geração automática no dia 28** (`python -m app.gerar_mes_automatico`, pelo cron) com aviso por e-mail (`app/notificar.py`).
 - Automação: opção "Luz de um apartamento", só para conferir se está paga.
+- Automação: opção "Luz, todas", só para conferir se estão pagas, sem baixar os PDFs.
 
 ### Mudado (v33)
 - **Tudo exato, com os centavos:** a cobrança do mês e o saldo do acerto de saída não são mais arredondados.

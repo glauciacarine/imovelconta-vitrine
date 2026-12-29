@@ -12,10 +12,12 @@ Opções:
   2 - Luz de um apartamento: baixa a conta de um mês, confere se está paga e manda ao ImovelConta.
   3 - Luz de um apartamento: só confere na RGE se a conta de um mês está paga e atualiza
       a situação no ImovelConta (não baixa nem envia o PDF).
-  4 - Água: baixa a conta da CORSAN, deixa aguardando a sua aprovação no ImovelConta e confere se está paga.
-  5 - Água: só confere na CORSAN se a conta do mês está paga e atualiza o ImovelConta
+  4 - Luz, todas: só confere na RGE se as contas de um mês estão pagas e atualiza a
+      situação de cada uma no ImovelConta (não baixa nem envia nenhum PDF).
+  5 - Água: baixa a conta da CORSAN, deixa aguardando a sua aprovação no ImovelConta e confere se está paga.
+  6 - Água: só confere na CORSAN se a conta do mês está paga e atualiza o ImovelConta
       (não baixa nem envia o PDF).
-  6 - Abre a pasta das contas.
+  7 - Abre a pasta das contas.
   0 - Sai.
 
 Em qualquer pergunta depois de escolher a opção (mês, apartamento), digitar 0 volta ao menu.
@@ -93,6 +95,27 @@ def luz_completa(config, site, mes: str, escondido: bool = False) -> str:
               f"{contagem['minima']} conta(s) mínima(s); {len(baixador.novos)} PDF(s) baixado(s) agora.")
     print(f"\n{VERDE}Pronto: {resumo}{NORMAL}")
     return resumo
+
+
+def conferir_todas_luz(config, site, mes: str) -> None:
+    """Confere na RGE se as contas de luz do mês estão pagas, de todas as unidades da opção 1,
+    e atualiza a situação no ImovelConta. Não baixa nem envia nenhum PDF."""
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    try:
+        cpfl.esperar_login()
+        ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
+        resultados = conferir_do_mes(cpfl, mes, ucs)
+    finally:
+        cpfl.fechar()
+
+    if not resultados:
+        print(f"\n{AMARELO}Não consegui ler na RGE nenhuma conta de {mes} (veja as mensagens acima).{NORMAL}")
+        return
+    print(f"\n{CIANO}== Atualizando a situação no ImovelConta{NORMAL}")
+    enviar_situacoes(config, situacoes_para_enviar(mes, resultados), site)
+    resumo_e_planilha(mes, resultados, len(ucs))
+    print(f"\n{VERDE}Conferência de {mes} terminada: {len(resultados)} de {len(ucs)} conta(s) lida(s) na RGE. "
+          f"Nenhum PDF foi baixado.{NORMAL}")
 
 
 def so_digitos(texto) -> str:
@@ -211,21 +234,22 @@ def main() -> None:
         print("  1 - Luz, todas: baixar, conferir se estão pagas e mandar ao ImovelConta")
         print("  2 - Luz de um apartamento: baixar, conferir se está paga e mandar ao ImovelConta")
         print("  3 - Luz de um apartamento: só conferir se está paga e atualizar o ImovelConta")
+        print("  4 - Luz, todas: só conferir se estão pagas e atualizar o ImovelConta")
         print()
         print("  ÁGUA")
-        print("  4 - Água: baixar a conta, mandar para a sua aprovação no ImovelConta e conferir se está paga")
-        print("  5 - Água: só conferir se está paga e atualizar o ImovelConta")
+        print("  5 - Água: baixar a conta, mandar para a sua aprovação no ImovelConta e conferir se está paga")
+        print("  6 - Água: só conferir se está paga e atualizar o ImovelConta")
         print()
-        print("  6 - Abrir a pasta das contas")
+        print("  7 - Abrir a pasta das contas")
         print("  0 - Sair")
         print()
         opcao = input("Escolha: ").strip()
         if opcao == "0":
             return
-        if opcao == "6":
+        if opcao == "7":
             abrir_pasta()
             continue
-        if opcao not in ("1", "2", "3", "4", "5"):
+        if opcao not in ("1", "2", "3", "4", "5", "6"):
             print(f"{AMARELO}Opção inválida.{NORMAL}")
             input("Aperte Enter para voltar ao menu")
             continue
@@ -237,7 +261,9 @@ def main() -> None:
                 baixar_uma_luz(config, site)
             elif opcao == "3":
                 conferir_uma_luz(config, site)
-            elif opcao == "5":
+            elif opcao == "4":
+                conferir_todas_luz(config, site, pedir_mes())
+            elif opcao == "6":
                 if not conferir_uma_agua(config, pedir_mes(), site=site):
                     print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")
             elif not agua_do_mes(config, pedir_mes(), enviar=True, site=site):
