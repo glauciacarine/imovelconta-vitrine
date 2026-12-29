@@ -17,6 +17,7 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 - **Geração automática no dia 28** (`python -m app.gerar_mes_automatico`, pelo cron) com aviso por e-mail (`app/notificar.py`).
 - Automação: opção "Luz de um apartamento", só para conferir se está paga.
 - Automação: opção "Luz, todas", só para conferir se estão pagas, sem baixar os PDFs.
+- Automação: os PDFs da luz são salvos como "2026-12 - 101 - UC 123456789012.pdf" ("Cnd" no condomínio). Os antigos continuam reconhecidos, e o `renomear_contas_luz.py` troca o nome dos que já estão na pasta de um mês.
 
 ### Mudado (v33)
 - **Tudo exato, com os centavos:** a cobrança do mês e o saldo do acerto de saída não são mais arredondados.
@@ -26,6 +27,7 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 
 ### Corrigido (v33)
 - Na tela de Avisos da administração, os botões de cada aviso não passam mais da largura do celular.
+- Automação: a unidade que já está aberta no site da distribuidora (e some da lista) é reconhecida mesmo quando o topo da página não carrega; a busca também tenta os outros titulares e espera a lista que demora. As opções da luz começam pela unidade do condomínio.
 
 ### Adicionado (v32)
 - **Limite de espaço para os PDFs da demonstração pública:** até 1 MB por arquivo e 20 MB no total. Passou disso, a vitrine recusa novos envios com a mensagem "Espaço de demonstração cheio" até a limpeza diária. Os limites mudam pelas variáveis `PDF_MAXIMO_MB` e `ESPACO_PDFS_MB` (`0` = sem limite).

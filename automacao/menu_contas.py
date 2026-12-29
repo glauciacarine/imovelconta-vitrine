@@ -20,6 +20,9 @@ Opções:
   7 - Abre a pasta das contas.
   0 - Sai.
 
+Nas opções da luz, o programa abre primeiro na RGE a unidade do condomínio (a "Cond" do cadastro)
+e só depois procura as outras.
+
 Em qualquer pergunta depois de escolher a opção (mês, apartamento), digitar 0 volta ao menu.
 """
 
@@ -68,6 +71,29 @@ def pedir_mes() -> str:
         print(f"{AMARELO}Use o formato AAAA-MM, por exemplo {padrao}, ou 0 para voltar ao menu.{NORMAL}")
 
 
+def comecar_pelo_condominio(cpfl, site) -> None:
+    """Abre na RGE a unidade do condomínio, antes de procurar as outras (sem sair do login).
+
+    O site abre sozinho na última unidade usada e a esconde da lista. Começando pelo condomínio,
+    as dos apartamentos ficam na lista. A UC vem do cadastro de Apartamentos do ImovelConta (o "Cond").
+    Se não der, avisa e segue: a busca de cada unidade continua funcionando sem isso.
+    """
+    try:
+        cond = next((a for a in site.apartamentos()
+                     if str(a.get("numero") or "").strip().lower().startswith("cond")
+                     and so_digitos(a.get("instalacao_rge"))), None)
+        if cond is None:
+            print(f"{AMARELO}Não achei a UC do condomínio no cadastro de Apartamentos: sigo sem começar por ela.{NORMAL}")
+            return
+        uc = so_digitos(cond["instalacao_rge"])
+        cpfl.uc_inicial = uc
+        print("\nAbrindo primeiro a unidade do condomínio na RGE...")
+        cpfl.escolher_uc(uc)
+    except Exception as falha:
+        mensagem = str(falha).splitlines()[0] if str(falha) else type(falha).__name__
+        print(f"{AMARELO}Não consegui começar pela unidade do condomínio ({mensagem}): sigo com a busca normal.{NORMAL}")
+
+
 def luz_completa(config, site, mes: str, escondido: bool = False) -> str:
     """Baixa, confere e envia as contas de luz do mês, com o Chrome aberto uma vez só.
 
@@ -78,6 +104,7 @@ def luz_completa(config, site, mes: str, escondido: bool = False) -> str:
     try:
         cpfl.esperar_login()
         ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
+        comecar_pelo_condominio(cpfl, site)
         print(f"\n{CIANO}== 1 de 3: baixando as contas de {mes}{NORMAL}")
         baixador.baixar_ucs(cpfl, ucs)
         print(f"\n{CIANO}== 2 de 3: conferindo se estão pagas{NORMAL}")
@@ -104,6 +131,7 @@ def conferir_todas_luz(config, site, mes: str) -> None:
     try:
         cpfl.esperar_login()
         ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
+        comecar_pelo_condominio(cpfl, site)
         resultados = conferir_do_mes(cpfl, mes, ucs)
     finally:
         cpfl.fechar()
@@ -155,6 +183,7 @@ def baixar_uma_luz(config, site) -> None:
     try:
         cpfl.esperar_login()
         achadas = {uc for uc, _, _ in encontrar_ucs(cpfl, config)}
+        comecar_pelo_condominio(cpfl, site)
         candidatas = [uc for uc in ucs_do_apto if uc in achadas] or ucs_do_apto
         for uc in candidatas:  # primeiro a UC atual; se não achar o mês, a anterior
             print(f"\n{CIANO}== Baixando a conta de {mes} do apartamento {numero}{NORMAL}")
@@ -186,6 +215,7 @@ def conferir_uma_luz(config, site) -> None:
     try:
         cpfl.esperar_login()
         achadas = {uc for uc, _, _ in encontrar_ucs(cpfl, config)}
+        comecar_pelo_condominio(cpfl, site)
         candidatas = [uc for uc in ucs_do_apto if uc in achadas] or ucs_do_apto
         for uc in candidatas:  # primeiro a UC atual; se não achar o mês, a anterior
             resultados = conferir_do_mes(cpfl, mes, [uc])

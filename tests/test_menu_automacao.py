@@ -13,6 +13,7 @@ import menu_contas  # noqa: E402
 
 MES = "2026-11"
 PAGA, ABERTA, FALHA = "111111111111", "222222222222", "333333333333"
+COND = "999999999999"
 
 
 class CpflFalsa:
@@ -21,6 +22,8 @@ class CpflFalsa:
     def __init__(self, pasta_erros):
         self.pagina = self
         self.fechada = False
+        self.escolhidas = []
+        self.cond_falha = False
 
     def esperar_login(self):
         pass
@@ -29,7 +32,9 @@ class CpflFalsa:
         pass
 
     def escolher_uc(self, uc):
-        pass
+        self.escolhidas.append(uc)
+        if uc == COND and self.cond_falha:
+            raise RuntimeError("a UC não apareceu")
 
     def salvar_erro(self, nome):
         return ""
@@ -51,6 +56,11 @@ class SiteFalso:
 
     def __init__(self):
         self.situacoes = []
+        self.aptos = [{"numero": "101", "ativo": True, "instalacao_rge": PAGA},
+                      {"numero": "Cond", "ativo": True, "instalacao_rge": COND}]
+
+    def apartamentos(self):
+        return self.aptos
 
     def enviar_situacao(self, dados):
         self.situacoes.append(dados)
@@ -97,6 +107,37 @@ def test_sem_nenhuma_leitura_nao_manda_nada(menu, monkeypatch, capsys):
     menu_contas.conferir_todas_luz(None, site, MES)
     assert site.situacoes == []
     assert "Não consegui ler" in capsys.readouterr().out
+
+
+def test_todas_comeca_pelo_condominio(menu, monkeypatch):
+    com_ucs(monkeypatch, PAGA, ABERTA)
+    menu_contas.conferir_todas_luz(None, SiteFalso(), MES)
+    assert menu[0].escolhidas == [COND, PAGA, ABERTA]
+
+
+def test_uma_luz_comeca_pelo_condominio_e_confere_a_pedida(menu, monkeypatch):
+    com_ucs(monkeypatch, PAGA, COND)
+    monkeypatch.setattr(menu_contas, "pedir_mes", lambda: MES)
+    monkeypatch.setattr("builtins.input", lambda _texto="": "101")
+    site = SiteFalso()
+    menu_contas.conferir_uma_luz(None, site)
+    assert menu[0].escolhidas == [COND, PAGA]
+    assert [s["instalacao"] for s in site.situacoes] == [PAGA]  # nunca a do condomínio
+
+
+def test_condominio_que_nao_abre_avisa_e_segue(capsys):
+    cpfl = CpflFalsa(None)
+    cpfl.cond_falha = True
+    menu_contas.comecar_pelo_condominio(cpfl, SiteFalso())
+    assert "sigo com a busca normal" in capsys.readouterr().out
+
+
+def test_condominio_sem_uc_no_cadastro_avisa_e_segue(capsys):
+    cpfl, site = CpflFalsa(None), SiteFalso()
+    site.aptos = [{"numero": "Cond", "instalacao_rge": None}]
+    menu_contas.comecar_pelo_condominio(cpfl, site)
+    assert cpfl.escolhidas == []
+    assert "Não achei a UC do condomínio" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("opcao, esperado", [

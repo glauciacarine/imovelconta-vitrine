@@ -21,7 +21,7 @@ python baixar_contas_cpfl.py --enviar          # baixa e envia ao ImovelConta
 1. O Chrome abre no site da CPFL. **Você faz o login** (e-mail, senha e a verificação, se aparecer).
 2. O script passa por todas as UCs ("Trocar Unidade Consumidora"), abre "Débito e segunda via"
    e baixa a conta completa do mês, paga ou em aberto.
-3. Confere se o PDF é da UC e do mês certos e salva como `UC 123456789012 - 2026-11.pdf`.
+3. Confere se o PDF é da UC e do mês certos e salva como `2026-11 - 101 - UC 123456789012.pdf`.
 
 O Chrome do script tem um perfil próprio (`perfil-cpfl`): o site pode lembrar o login nos próximos
 meses. Para não baixar alguma UC (por exemplo, a da sua casa), coloque o número em `[cpfl] ignorar`
@@ -133,7 +133,15 @@ só na memória; se o site derrubar a sessão, ele entra de novo sozinho):
 7. abre a pasta das contas;
 0. sai.
 
-Os PDFs da luz ficam como `UC 123456789012 - 101 - 2026-12.pdf` (com o apto, pelo cadastro).
+Os PDFs da luz ficam como `2026-12 - 101 - UC 123456789012.pdf` (com o apto, pelo cadastro; o
+condomínio fica `Cnd`). Os que já estavam na pasta com o nome antigo continuam valendo como estão:
+não são baixados nem enviados de novo. Para trocar o nome dos que já estão na pasta de um mês:
+`python renomear_contas_luz.py 2026-12` (mostra a lista e só troca se você digitar sim).
+
+**Luz: começa pelo condomínio.** O site da RGE abre sozinho na última unidade usada e a esconde da
+lista. Por isso, em todas as opções da luz (e na luz automática), o programa abre primeiro a unidade
+do condomínio, pela UC do "Cond" no cadastro de Apartamentos, e só depois procura as outras. Não sai
+do login. Se não conseguir, avisa e segue com a busca normal.
 
 Em qualquer pergunta depois de escolher a opção (o mês, o apartamento), digite **0** para
 voltar ao menu sem fazer nada.

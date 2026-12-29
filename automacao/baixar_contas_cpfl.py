@@ -14,7 +14,7 @@ Como funciona:
    (todos os titulares que o seu login acessa), abre "Débito e segunda via" e baixa
    a conta completa do mês, paga ou em aberto.
 3. Confere se o PDF é da UC e do mês certos, salva na pasta do mês como
-   "UC 123456789012 - 2026-11.pdf" e, com --enviar, manda ao ImovelConta.
+   "2026-11 - 101 - UC 123456789012.pdf" e, com --enviar, manda ao ImovelConta.
 
 O Chrome usa um perfil próprio (pasta perfil-cpfl): o site pode lembrar o login e,
 nos próximos meses, nem pedir de novo.
@@ -322,7 +322,10 @@ class AgenciaCpfl:
         return achadas
 
     def _lista_estavel(self) -> dict[str, str]:
-        """Lê a lista até o número de UCs parar de mudar (o site monta a lista aos poucos)."""
+        """Lê a lista até o número de UCs parar de mudar (o site monta a lista aos poucos).
+
+        Lista vazia pode ser só demora do site: espera uns 12 segundos antes de acreditar.
+        """
         p = self.pagina
         achadas = self._ucs_na_tela()
         iguais = 0
@@ -331,7 +334,7 @@ class AgenciaCpfl:
             agora = self._ucs_na_tela()
             if set(agora) == set(achadas):
                 iguais += 1
-                if iguais >= 2:
+                if iguais >= (2 if achadas else 8):
                     break
             else:
                 iguais = 0
@@ -344,15 +347,32 @@ class AgenciaCpfl:
         Essa UC NÃO aparece na lista de "Meu perfil" (o site esconde a que já está aberta).
         """
         p = self.pagina
+        for tentativa in range(2):  # o topo às vezes não carrega: abre a página de novo, uma vez
+            try:
+                if tentativa or "agencia-virtual" not in p.url:
+                    p.goto(PAGINA_INICIAL, wait_until="domcontentloaded", timeout=60000)
+                topo = p.get_by_text(re.compile(r"UC:\s*[\d.\-]{6,}")).locator("visible=true").first
+                topo.wait_for(timeout=20000)
+                achado = re.search(r"UC:\s*([\d.\-]{6,})", topo.inner_text())
+                if achado:
+                    return so_digitos(achado.group(1))
+            except Exception:
+                continue
+        return ""
+
+    def _ja_esta_aberta(self, uc: str) -> bool:
+        """Confere na página de Débitos se a UC já é a que está aberta no site.
+
+        O site esconde da lista a UC aberta. Se o topo não carregou, uc_ativa() não a reconhece,
+        e ela parece ter sumido. Só vale com o número escrito na página igual ao procurado.
+        """
         try:
-            if "agencia-virtual" not in p.url:
-                p.goto(PAGINA_INICIAL, wait_until="domcontentloaded", timeout=60000)
-            topo = p.get_by_text(re.compile(r"UC:\s*[\d.\-]{6,}")).locator("visible=true").first
-            topo.wait_for(timeout=20000)
-            achado = re.search(r"UC:\s*([\d.\-]{6,})", topo.inner_text())
-            return so_digitos(achado.group(1)) if achado else ""
+            self._ir_para_historico()
+        except SessaoCaiu:
+            raise
         except Exception:
-            return ""
+            return False
+        return self._uc_da_pagina() == uc
 
     def _pesquisar_uc(self, uc: str) -> dict[str, str]:
         """Filtros > "Número da UC" > Pesquisar."""
@@ -657,7 +677,25 @@ class AgenciaCpfl:
         self.titular_de = {uc: titular for uc, (titular, _) in achadas.items()}
         return [(uc, titular, rotulo) for uc, (titular, rotulo) in achadas.items()]
 
-    def escolher_uc(self, uc: str) -> None:
+    def _abrir_outra_uc(self, uc: str) -> bool:
+        """Abre no site uma unidade diferente: a que estava aberta sai de lá e volta para a lista."""
+        outras = [(outra, titular) for outra, titular in getattr(self, "titular_de", {}).items()
+                  if outra != uc and titular]
+        outras.sort(key=lambda item: item[0] != getattr(self, "uc_inicial", ""))  # de preferência, a do condomínio
+        for outra, titular in outras[:3]:
+            try:
+                self._abrir_lista_de_ucs()
+                self.escolher_titular(titular)
+                self._lista_estavel()
+                na_tela = self._ir_ate_uc(outra)
+                if outra in na_tela:
+                    self._clicar_na_uc(na_tela[outra])
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def escolher_uc(self, uc: str, _de_novo: bool = False) -> None:
         p = self.pagina
         if self.uc_ativa() == uc:
             return  # já está aberta (e por isso nem aparece na lista)
@@ -673,9 +711,15 @@ class AgenciaCpfl:
         na_tela = self._ir_ate_uc(uc)
         if uc not in na_tela:
             na_tela = self._pesquisar_uc(uc)
-        if uc not in na_tela and not titular:
-            # UC do "incluir" que não apareceu: procura em cada titular
+        if uc not in na_tela and not getattr(self, "modo_manual", False):
+            if self._ja_esta_aberta(uc):
+                return
+            self._abrir_lista_de_ucs()  # saiu da lista para conferir: volta
+        if uc not in na_tela:
+            # não está no titular anotado (ou não se sabe o titular): procura em cada um dos outros
             for outro in getattr(self, "lista_titulares", []):
+                if outro == titular:
+                    continue
                 try:
                     self.escolher_titular(outro)
                 except Exception:
@@ -695,11 +739,20 @@ class AgenciaCpfl:
             if resposta == "pular":
                 break
             na_tela = self._ir_ate_uc(uc)
+        if uc not in na_tela and not _de_novo and not getattr(self, "modo_manual", False):
+            # pode ser a que o site abriu sozinho (e esconde da lista): abre outra e procura de novo
+            print("  A unidade não está na lista. Vou abrir outra no site e procurar de novo.")
+            if self._abrir_outra_uc(uc):
+                return self.escolher_uc(uc, _de_novo=True)
         if uc not in na_tela:
             print(f"  O que vi na tela da RGE: {self.o_que_tem_na_tela()}")
-            raise RuntimeError("a UC não apareceu na lista de unidades do titular")
-        # Como na gravação: clica no texto "Número da UC: ..." e marca o botão do cartão
-        numero = re.search(r"Número da UC:?\s*([\d.\-]+)", na_tela[uc]).group(1)
+            raise RuntimeError("a UC não apareceu na lista de nenhum titular, nem é a que está aberta no site")
+        self._clicar_na_uc(na_tela[uc])
+
+    def _clicar_na_uc(self, rotulo: str) -> None:
+        """Abre a unidade que está na lista. Como na gravação: clica no texto e marca o botão do cartão."""
+        p = self.pagina
+        numero = re.search(r"Número da UC:?\s*([\d.\-]+)", rotulo).group(1)
         cartao_texto = p.get_by_text(re.compile(r"Número da UC:?\s*" + re.escape(numero))).locator("visible=true").last
         cartao_texto.scroll_into_view_if_needed(timeout=10000)
         cartao_texto.click(timeout=10000)
@@ -1073,6 +1126,11 @@ def encontrar_ucs(cpfl: "AgenciaCpfl", config, foto: bool = False) -> list[tuple
     return ucs
 
 
+def nome_do_apto(numero: str) -> str:
+    """O apartamento no nome do PDF: o número do cadastro, e "Cnd" para o condomínio."""
+    return "Cnd" if numero.strip().lower().startswith("cond") else numero
+
+
 class Baixador:
     """Baixa os PDFs das contas de luz de um mês (no Chrome já aberto e com login).
 
@@ -1104,23 +1162,20 @@ class Baixador:
         return self._aptos.get(re.sub(r"\D", "", uc))
 
     def arquivo_da_uc(self, uc: str) -> Path:
-        """ "UC 123456789012 - 101 - 2026-12.pdf" (sem o apto, se ele não estiver no cadastro).
+        """ "2026-12 - 101 - UC 123456789012.pdf" ("Cnd" no condomínio; sem o apto, se não estiver no cadastro).
 
-        Um PDF do mesmo mês com o nome antigo ("UC ... - 2026-12.pdf") passa a ter o nome novo."""
+        Se o PDF do mês já está na pasta com um dos nomes antigos, continua com ele: assim a
+        conta não é baixada nem enviada de novo (os registros guardam o nome do arquivo)."""
         mes, pasta = self.mes, self.pasta_mes
         apto = self.apto_da_uc(uc)
-        antigo = pasta / f"UC {uc} - {mes}.pdf"
-        if not apto:
-            return antigo
-        novo = pasta / nome_seguro(f"UC {uc} - {apto} - {mes}.pdf")
-        if antigo.exists() and not novo.exists():
-            try:
-                antigo.rename(novo)
-            except OSError:
-                return antigo
-            enviados = PASTA_SCRIPT / "enviados.txt"  # já enviado com o nome antigo: continua enviado
-            if str(antigo) in ler_registro(enviados):
-                anotar(enviados, str(novo))
+        novo = pasta / nome_seguro(f"{mes} - {nome_do_apto(apto)} - UC {uc}.pdf" if apto else f"{mes} - UC {uc}.pdf")
+        antigos = [pasta / f"UC {uc} - {mes}.pdf"]
+        if apto:
+            antigos.insert(0, pasta / nome_seguro(f"UC {uc} - {apto} - {mes}.pdf"))
+        if not novo.exists():
+            for antigo in antigos:
+                if antigo.exists():
+                    return antigo
         return novo
 
     def ucs_anteriores(self, uc: str) -> list[str]:
