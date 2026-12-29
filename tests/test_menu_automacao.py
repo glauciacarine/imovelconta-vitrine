@@ -19,9 +19,10 @@ COND = "999999999999"
 class CpflFalsa:
     """No lugar do Chrome na RGE. Não tem nada de baixar PDF: se o menu tentasse, daria erro."""
 
-    def __init__(self, pasta_erros):
+    def __init__(self, pasta_erros, escondido=False):
         self.pagina = self
         self.fechada = False
+        self.escondido = escondido
         self.escolhidas = []
         self.cond_falha = False
 
@@ -71,8 +72,8 @@ class SiteFalso:
 def menu(monkeypatch, tmp_path):
     abertas = []
 
-    def abrir(pasta_erros):
-        abertas.append(CpflFalsa(pasta_erros))
+    def abrir(pasta_erros, escondido=False):
+        abertas.append(CpflFalsa(pasta_erros, escondido))
         return abertas[-1]
 
     def proibido(*_args, **_kwargs):
@@ -92,26 +93,28 @@ def com_ucs(monkeypatch, *ucs):
 def test_confere_todas_e_manda_so_a_situacao(menu, monkeypatch, capsys):
     com_ucs(monkeypatch, PAGA, ABERTA, FALHA)
     site = SiteFalso()
-    menu_contas.conferir_todas_luz(None, site, MES)
+    menu_contas.conferir_todas_luz(None, site, [MES])
 
     assert [(s["instalacao"], s["situacao"], s["referencia"]) for s in site.situacoes] == [
         (PAGA, "paga", MES), (ABERTA, "aberto", MES)]
     assert site.situacoes[0]["valor"] == "R$ 123,45"  # exato, com os centavos
-    assert "2 de 3 conta(s)" in capsys.readouterr().out  # a que falhou não some do resumo
+    assert "1 paga(s), 1 em aberto, 0 em atraso, 0 mínima(s), 1 sem resposta" in capsys.readouterr().out  # a que falhou não some do resumo
     assert menu[0].fechada
 
 
 def test_sem_nenhuma_leitura_nao_manda_nada(menu, monkeypatch, capsys):
     com_ucs(monkeypatch, FALHA)
     site = SiteFalso()
-    menu_contas.conferir_todas_luz(None, site, MES)
+    with pytest.raises(SystemExit, match="Não consegui ler"):
+        menu_contas.conferir_todas_luz(None, site, [MES])
     assert site.situacoes == []
+    assert menu[0].fechada
     assert "Não consegui ler" in capsys.readouterr().out
 
 
 def test_todas_comeca_pelo_condominio(menu, monkeypatch):
     com_ucs(monkeypatch, PAGA, ABERTA)
-    menu_contas.conferir_todas_luz(None, SiteFalso(), MES)
+    menu_contas.conferir_todas_luz(None, SiteFalso(), [MES])
     assert menu[0].escolhidas == [COND, PAGA, ABERTA]
 
 
@@ -122,6 +125,7 @@ def test_uma_luz_comeca_pelo_condominio_e_confere_a_pedida(menu, monkeypatch):
     site = SiteFalso()
     menu_contas.conferir_uma_luz(None, site)
     assert menu[0].escolhidas == [COND, PAGA]
+    assert menu[0].escondido  # o Chrome não aparece na frente
     assert [s["instalacao"] for s in site.situacoes] == [PAGA]  # nunca a do condomínio
 
 
@@ -153,8 +157,9 @@ def test_cada_numero_do_menu_abre_a_opcao_certa(monkeypatch, tmp_path, opcao, es
     chamadas = []
     for nome in ("luz_completa", "baixar_uma_luz", "conferir_uma_luz", "conferir_todas_luz",
                  "agua_do_mes", "conferir_uma_agua", "abrir_pasta"):
-        monkeypatch.setattr(menu_contas, nome, lambda *a, _nome=nome, **k: chamadas.append(_nome) or True)
+        monkeypatch.setattr(menu_contas, nome, lambda *a, _nome=nome, **k: chamadas.append((_nome, k.get("escondido"))) or True)
     respostas = iter([opcao, "0"] if opcao == "7" else [opcao, "", "0"])
     monkeypatch.setattr("builtins.input", lambda _texto="": next(respostas))
     menu_contas.main()
-    assert chamadas == [esperado]
+    # as opções da luz de todas trabalham com o Chrome minimizado (as de uma só já nascem assim)
+    assert chamadas == [(esperado, True if opcao in ("1", "4") else None)]

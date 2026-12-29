@@ -20,7 +20,7 @@ Opções:
   7 - Abre a pasta das contas.
   0 - Sai.
 
-Nas opções da luz, o programa abre primeiro na RGE a unidade do condomínio (a "Cond" do cadastro)
+Nas opções da luz, o Chrome trabalha minimizado e só aparece se a RGE pedir login. O programa abre primeiro na RGE a unidade do condomínio (a "Cond" do cadastro)
 e só depois procura as outras.
 
 Em qualquer pergunta depois de escolher a opção (mês, apartamento), digitar 0 volta ao menu.
@@ -33,6 +33,7 @@ import sys
 from datetime import date
 
 from baixar_conta_agua import agua_do_mes, conferir_uma_agua
+import baixar_contas_cpfl
 from baixar_contas_cpfl import AgenciaCpfl, Baixador, encontrar_ucs
 from buscar_contas_luz import NOMES_SITUACAO, PASTA_SCRIPT, conectar, enviar, enviar_situacoes, mes_anterior
 from conferir_contas_cpfl import conferir_do_mes, resumo_e_planilha, situacoes_para_enviar
@@ -124,26 +125,36 @@ def luz_completa(config, site, mes: str, escondido: bool = False) -> str:
     return resumo
 
 
-def conferir_todas_luz(config, site, mes: str) -> None:
-    """Confere na RGE se as contas de luz do mês estão pagas, de todas as unidades da opção 1,
-    e atualiza a situação no ImovelConta. Não baixa nem envia nenhum PDF."""
-    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+def conferir_todas_luz(config, site, meses: list[str], escondido: bool = False) -> str:
+    """Confere na RGE se as contas de luz dos meses estão pagas, de todas as unidades da opção 1,
+    e atualiza a situação no ImovelConta. Não baixa nem envia nenhum PDF. Devolve o resumo."""
+    resumos, lidas = [], 0
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros", escondido=escondido)
     try:
         cpfl.esperar_login()
         ucs = [uc for uc, _, _ in encontrar_ucs(cpfl, config)]
         comecar_pelo_condominio(cpfl, site)
-        resultados = conferir_do_mes(cpfl, mes, ucs)
+        for mes in meses:  # manda cada mês assim que termina: se o seguinte falhar, este já foi
+            resultados = conferir_do_mes(cpfl, mes, ucs)
+            if not resultados:
+                print(f"\n{AMARELO}Não consegui ler na RGE nenhuma conta de {mes} (veja as mensagens acima).{NORMAL}")
+                resumos.append(f"{mes}: nenhuma conta lida")
+                continue
+            lidas += len(resultados)
+            print(f"\n{CIANO}== Atualizando a situação de {mes} no ImovelConta{NORMAL}")
+            enviar_situacoes(config, situacoes_para_enviar(mes, resultados), site)
+            contagem = resumo_e_planilha(mes, resultados, len(ucs))
+            resumos.append(f"{mes}: {contagem['paga']} paga(s), {contagem['aberto']} em aberto, "
+                           f"{contagem['atraso']} em atraso, {contagem['minima']} mínima(s), "
+                           f"{len(ucs) - len(resultados)} sem resposta")
     finally:
         cpfl.fechar()
 
-    if not resultados:
-        print(f"\n{AMARELO}Não consegui ler na RGE nenhuma conta de {mes} (veja as mensagens acima).{NORMAL}")
-        return
-    print(f"\n{CIANO}== Atualizando a situação no ImovelConta{NORMAL}")
-    enviar_situacoes(config, situacoes_para_enviar(mes, resultados), site)
-    resumo_e_planilha(mes, resultados, len(ucs))
-    print(f"\n{VERDE}Conferência de {mes} terminada: {len(resultados)} de {len(ucs)} conta(s) lida(s) na RGE. "
-          f"Nenhum PDF foi baixado.{NORMAL}")
+    if not lidas:
+        raise SystemExit("Não consegui ler nenhuma conta na RGE (veja as mensagens acima).")
+    resumo = "; ".join(resumos) + "."
+    print(f"\n{VERDE}Conferência terminada. {resumo} Nenhum PDF foi baixado.{NORMAL}")
+    return resumo
 
 
 def so_digitos(texto) -> str:
@@ -178,7 +189,7 @@ def baixar_uma_luz(config, site) -> None:
     numero, ucs_do_apto = escolher_apartamento(site, inativos=True)
     mes = pedir_mes()
     baixador = Baixador(config, mes, site)
-    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros", escondido=True)
     resultados, baixada = [], None
     try:
         cpfl.esperar_login()
@@ -210,7 +221,7 @@ def conferir_uma_luz(config, site) -> None:
     """Confere na RGE se a conta de luz de um apartamento, num mês, está paga, e atualiza o ImovelConta."""
     numero, ucs_do_apto = escolher_apartamento(site)
     mes = pedir_mes()
-    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros")
+    cpfl = AgenciaCpfl(PASTA_SCRIPT / "erros", escondido=True)
     resultados = []
     try:
         cpfl.esperar_login()
@@ -249,6 +260,8 @@ def main() -> None:
     config = configparser.ConfigParser(interpolation=None)
     config.read(arquivo_config, encoding="utf-8")
 
+    baixar_contas_cpfl.ESPERA_EM_USO_MIN = 0  # se a luz automática estiver rodando, avisa e volta ao menu
+
     limpar_tela()
     print(f"{CIANO}ImovelConta - Contas de luz e água{NORMAL}\n")
     site = conectar(config)  # pede a senha uma vez (até 3 tentativas)
@@ -260,7 +273,7 @@ def main() -> None:
         print(f"{VERDE}  Conectada ao ImovelConta como {site.usuario}{NORMAL}")
         print(f"{CIANO}=============================================={NORMAL}")
         print()
-        print("  LUZ")
+        print("  LUZ (o Chrome trabalha minimizado; só aparece se a RGE pedir login)")
         print("  1 - Luz, todas: baixar, conferir se estão pagas e mandar ao ImovelConta")
         print("  2 - Luz de um apartamento: baixar, conferir se está paga e mandar ao ImovelConta")
         print("  3 - Luz de um apartamento: só conferir se está paga e atualizar o ImovelConta")
@@ -286,13 +299,13 @@ def main() -> None:
 
         try:
             if opcao == "1":
-                luz_completa(config, site, pedir_mes())
+                luz_completa(config, site, pedir_mes(), escondido=True)
             elif opcao == "2":
                 baixar_uma_luz(config, site)
             elif opcao == "3":
                 conferir_uma_luz(config, site)
             elif opcao == "4":
-                conferir_todas_luz(config, site, pedir_mes())
+                conferir_todas_luz(config, site, [pedir_mes()], escondido=True)
             elif opcao == "6":
                 if not conferir_uma_agua(config, pedir_mes(), site=site):
                     print(f"\n{AMARELO}Não consegui ler a situação da conta de água (veja as mensagens acima).{NORMAL}")

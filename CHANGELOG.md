@@ -17,6 +17,8 @@ Tudo o que mudou no ImovelConta, das mudanças mais novas para as mais antigas.
 - **Geração automática no dia 28** (`python -m app.gerar_mes_automatico`, pelo cron) com aviso por e-mail (`app/notificar.py`).
 - Automação: opção "Luz de um apartamento", só para conferir se está paga.
 - Automação: opção "Luz, todas", só para conferir se estão pagas, sem baixar os PDFs.
+- Automação: conferência da luz dos dois últimos meses sozinha, nos dias 14 e 28 às 10:00 (`agendar-conferencia.ps1`); se o computador estava desligado, roda quando ele é ligado.
+- Automação: nas opções da luz, o Chrome trabalha minimizado e só aparece se a distribuidora pedir login.
 - Automação: os PDFs da luz são salvos como "2026-12 - 101 - UC 123456789012.pdf" ("Cnd" no condomínio). Os antigos continuam reconhecidos, e o `renomear_contas_luz.py` troca o nome dos que já estão na pasta de um mês.
 
 ### Mudado (v33)

@@ -138,6 +138,9 @@ condomínio fica `Cnd`). Os que já estavam na pasta com o nome antigo continuam
 não são baixados nem enviados de novo. Para trocar o nome dos que já estão na pasta de um mês:
 `python renomear_contas_luz.py 2026-12` (mostra a lista e só troca se você digitar sim).
 
+**Luz: o Chrome trabalha minimizado.** Nas opções da luz, ele só aparece se a RGE pedir login ou
+"não sou um robô", e se minimiza de novo depois.
+
 **Luz: começa pelo condomínio.** O site da RGE abre sozinho na última unidade usada e a esconde da
 lista. Por isso, em todas as opções da luz (e na luz automática), o programa abre primeiro a unidade
 do condomínio, pela UC do "Cond" no cadastro de Apartamentos, e só depois procura as outras. Não sai
@@ -201,4 +204,17 @@ A pasta `logs` tem números de UC: ela fica fora do GitHub (`.gitignore`).
   **Apagar:** `.\agendar-luz.ps1 -Remover`.
 - **Rodar agora, à mão (com janela):** botão direito em `luz-agendada.ps1` > Executar com o PowerShell.
 - **Rodar agora, escondido:** dois cliques em `luz-escondida.vbs`.
+
+## Conferência da luz sozinha, nos dias 14 e 28 às 10:00
+
+Outra tarefa do Windows faz o mesmo que a opção 4 do menu, para os **dois meses mais recentes com
+conta de luz lançada** no ImovelConta: confere na RGE e atualiza a situação, sem baixar PDF.
+
+- **Criar:** `.\agendar-conferencia.ps1`. **Apagar:** `.\agendar-conferencia.ps1 -Remover`.
+- **Rodar agora:** `.\conferencia-agendada.ps1`.
+- **Computador desligado na hora:** ela roda uns 5 minutos depois que você entrar no Windows. Se passou
+  mais de uma data, roda uma vez só. Se der errado, tenta de novo na próxima entrada no Windows.
+- **Resultado:** notificação do Windows e registro em `logs\conferencia-AAAA-MM.txt`.
+- Usa a mesma senha do cofre e o mesmo login da RGE da luz do dia 26. As duas tarefas e o menu nunca
+  usam a RGE ao mesmo tempo: a tarefa espera a vez, e o menu avisa.
 

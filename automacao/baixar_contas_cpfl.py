@@ -52,6 +52,8 @@ SELECIONAR = "https://www.cpfl.com.br/agencia/area-cliente/selecionar-perfil-ins
 HISTORICO = "https://servicosonline.cpfl.com.br/agencia-webapp/#/historico-contas"
 MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 ESPERA_LOGIN_MIN = 10
+# Só um programa por vez usa o Chrome da RGE. As tarefas agendadas esperam a vez; o menu põe 0 (avisa e volta)
+ESPERA_EM_USO_MIN = 120
 
 
 def so_digitos(texto: str) -> str:
@@ -100,6 +102,51 @@ def conferir_pdf(conteudo: bytes, uc: str, mes: str, anteriores=()) -> tuple[boo
     return any(numero and numero in digitos for numero in (uc, *anteriores)), do_mes
 
 
+class VezNaRge:
+    """Não deixa o menu e as tarefas agendadas usarem o Chrome da RGE ao mesmo tempo.
+
+    É uma trava num arquivo da pasta logs: se o programa fechar ou travar, o Windows a solta sozinho.
+    """
+
+    def __init__(self, arquivo: Path):
+        self.arquivo = arquivo
+        self._aberto = None
+
+    def _tentar(self) -> bool:
+        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
+        aberto = self.arquivo.open("a+")
+        try:
+            aberto.seek(0)
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(aberto.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(aberto, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            aberto.close()
+            return False
+        self._aberto = aberto
+        return True
+
+    def pegar(self, minutos: float) -> None:
+        limite = time.time() + minutos * 60
+        avisou = False
+        while not self._tentar():
+            if time.time() >= limite:
+                raise SystemExit("A RGE já está sendo usada por outra conferência ou pela luz automática. "
+                                 "Espere ela terminar e tente de novo.")
+            if not avisou:
+                print("A RGE está sendo usada por outra conferência. Vou esperar ela terminar.")
+                avisou = True
+            time.sleep(20)
+
+    def soltar(self) -> None:
+        if self._aberto is not None:
+            self._aberto.close()  # fechar o arquivo solta a trava
+            self._aberto = None
+
+
 class SessaoCaiu(RuntimeError):
     """O site desconectou (apareceu "Entrar" no topo)."""
 
@@ -108,16 +155,23 @@ class AgenciaCpfl:
     """Conversa com a Agência Virtual pelo Chrome. O login é sempre feito por você."""
 
     def __init__(self, pasta_erros: Path, escondido: bool = False):
-        """escondido=True: o Chrome abre minimizado, sem aparecer na tela (a luz automática).
-        Se a RGE pedir login, ele volta a aparecer para você entrar."""
+        """escondido=True: o Chrome trabalha minimizado (o menu e as tarefas agendadas).
+        Se a RGE pedir login, ele aparece para você entrar e depois se minimiza de novo."""
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
             raise SystemExit("Falta o Playwright. Rode uma vez:  pip install playwright") from None
         self.pasta_erros = pasta_erros
         self.escondido = escondido
-        self._pw = sync_playwright().start()
-        self._abrir_chrome(escondido)
+        self._trabalhar_escondido = escondido
+        self._vez = VezNaRge(PASTA_SCRIPT / "logs" / "rge-em-uso.trava")
+        self._vez.pegar(ESPERA_EM_USO_MIN)
+        try:
+            self._pw = sync_playwright().start()
+            self._abrir_chrome(escondido)
+        except BaseException:
+            self._vez.soltar()
+            raise
 
     def _abrir_chrome(self, escondido: bool) -> None:
         opcoes = dict(
@@ -153,6 +207,17 @@ class AgenciaCpfl:
             pass
         self.escondido = False
         self._abrir_chrome(False)
+
+    def _minimizar(self, pagina) -> bool:
+        """Minimiza a janela do Chrome em que a página está."""
+        try:
+            canal = self.contexto.new_cdp_session(pagina)
+            janela = canal.send("Browser.getWindowForTarget")["windowId"]
+            canal.send("Browser.setWindowBounds", {"windowId": janela, "bounds": {"windowState": "minimized"}})
+            canal.detach()
+            return True
+        except Exception:
+            return False
 
     # ----- ajudantes -----
 
@@ -266,6 +331,8 @@ class AgenciaCpfl:
             p.wait_for_timeout(2000)
             if self._logado():
                 print("Login feito!")
+                if getattr(self, "_trabalhar_escondido", False) and not self.escondido:
+                    self.escondido = self._minimizar(p)  # sai da sua frente de novo
                 return
         raise SystemExit("O login não foi feito a tempo. Rode de novo.")
 
@@ -860,6 +927,8 @@ class AgenciaCpfl:
         with p.expect_popup(timeout=60000) as info:
             abrir_janela()
         janela = info.value
+        if getattr(self, "escondido", False):
+            self._minimizar(janela)  # a conta abre numa janela nova: sai da frente também
         janela.on("response", guardar_resposta)
         try:
             janela.wait_for_load_state("domcontentloaded", timeout=60000)
@@ -1072,7 +1141,10 @@ class AgenciaCpfl:
         try:
             self.contexto.close()
         finally:
-            self._pw.stop()
+            try:
+                self._pw.stop()
+            finally:
+                self._vez.soltar()
 
 
 def opcoes_das_ucs(config) -> tuple[set[str], list[str], list[str]]:
