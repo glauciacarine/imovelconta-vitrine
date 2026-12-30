@@ -292,8 +292,8 @@ class Aviso(Esquema):
     id: int
     titulo: str
     texto: str
-    apartamento_id: int | None
-    apartamento_numero: str | None = None
+    apartamento_ids: list[int]  # vazio = para todos
+    apartamento_numeros: list[str]
     visivel: bool
     criado_em: date
     posicao: int
@@ -302,7 +302,9 @@ class Aviso(Esquema):
 class AvisoEntrada(BaseModel):
     titulo: str
     texto: str
-    apartamento_id: int | None = None  # vazio = para todos
+    # null = para todos. Sem valor padrão de propósito: se o campo não vier (tela antiga
+    # ainda aberta), o aviso é recusado em vez de ir para todo mundo.
+    apartamento_ids: list[int] | None
 
 
 class OrdemAvisos(BaseModel):

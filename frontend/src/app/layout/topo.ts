@@ -5,7 +5,9 @@ import { filter, map } from 'rxjs';
 
 import { Logotipo } from '../compartilhado/logotipo';
 import { AuthService } from '../core/auth.service';
+import { Dialogo } from '../core/dialogo.service';
 import { PedidosSenhaService } from '../core/pedidos-senha.service';
+import { Visualizacao } from '../core/visualizacao.service';
 
 type Grupo = 'cobrancas' | 'apartamentos' | 'cadastros';
 
@@ -20,6 +22,7 @@ const PAGINAS: Record<Grupo, string[]> = {
 /**
  * Barra do topo: logotipo e menu, que muda conforme quem está logado.
  * O menu do administrador fica agrupado: Painel · Cobranças ▾ · Cadastros ▾ · Avisos.
+ * No "Ver painel" de um(a) morador(a), o menu é o dessa pessoa.
  */
 @Component({
   selector: 'app-topo',
@@ -31,6 +34,8 @@ const PAGINAS: Record<Grupo, string[]> = {
 export class Topo {
   protected readonly auth = inject(AuthService);
   protected readonly pedidos = inject(PedidosSenhaService);
+  protected readonly visualizacao = inject(Visualizacao);
+  private readonly dialogo = inject(Dialogo);
   private readonly router = inject(Router);
   private readonly elemento = inject(ElementRef<HTMLElement>);
 
@@ -73,6 +78,11 @@ export class Topo {
     if (this.aberto() && !this.elemento.nativeElement.contains(evento.target as Node)) {
       this.aberto.set(null);
     }
+  }
+
+  /** "Trocar senha" e "Sair" no "Ver painel": aparecem como para a pessoa, mas não mexem no login de ninguém. */
+  soVisualizacao(explicacao: string): void {
+    this.dialogo.informar(`Só visualização: ${explicacao}.`);
   }
 
   sair(): void {

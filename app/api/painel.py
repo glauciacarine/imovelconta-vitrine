@@ -55,7 +55,10 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     ids = [a.id for a in apartamentos]
     avisos = db.query(Aviso).filter(Aviso.visivel == True)  # noqa: E712
     if not usuario.administrador:
-        avisos = avisos.filter(or_(Aviso.apartamento_id.is_(None), Aviso.apartamento_id.in_(ids)))
+        avisos = avisos.filter(or_(
+            Aviso.apartamento_id.is_(None),
+            Aviso.apartamentos.any(Apartamento.id.in_(ids)),
+        ))
     avisos = (
         avisos
         .order_by(Aviso.posicao, Aviso.id.desc())
@@ -86,15 +89,16 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
         return any((inicio is None or referencia >= inicio) and (fim is None or referencia <= fim)
                    for inicio, fim in lista)
 
+    dos_apartamentos = (
+        db.query(Cobranca)
+        .join(Conta, Conta.id == Cobranca.conta_id)
+        .filter(Cobranca.apartamento_id.in_(list(periodos)), Conta.tipo != "energia")
+        .order_by(Conta.referencia.desc(), Conta.tipo, Cobranca.id)
+        .all()
+    )
     cobrancas = [
         c
-        for c in (
-            db.query(Cobranca)
-            .join(Conta, Conta.id == Cobranca.conta_id)
-            .filter(Cobranca.apartamento_id.in_(list(periodos)), Conta.tipo != "energia")
-            .order_by(Conta.referencia.desc(), Conta.tipo, Cobranca.id)
-            .all()
-        )
+        for c in dos_apartamentos
         if mesmo_morador(usuario.nome, c.morador_nome) and no_periodo(c.apartamento_id, c.conta.referencia)
     ]
     # Um mês só aparece para a moradora depois que o aluguel dele foi lançado: antes disso o mês
@@ -106,6 +110,10 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     ocultas = {(o.apartamento_id, o.referencia) for o in db.query(CobrancaOculta)}
     cobrancas = [c for c in cobrancas
                  if c.conta.tipo == "energia" or (c.apartamento_id, c.conta.referencia) not in ocultas]
+    # Pagamento que a própria pessoa avisou e a administração confirmou: sempre aparece como Pago,
+    # mesmo com o "Mostrar cobrança" desmarcado
+    visiveis = {c.id for c in cobrancas} | _confirmadas(db, usuario, dos_apartamentos)
+    cobrancas = [c for c in dos_apartamentos if c.id in visiveis]
     contas = [
         {
             "id": c.id,
@@ -177,6 +185,31 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
                 PagamentoInformado.apartamento_id.in_([a.id for a in apartamentos]),
             )
         ],
+    }
+
+
+def _confirmadas(db: Session, usuario: Usuario, cobrancas: list[Cobranca]) -> set[int]:
+    """As cobranças (ids) que a pessoa avisou que pagou e a administração confirmou.
+
+    Cada item vale separado: a cobrança do mês e a internet. Só entra se o item estiver todo
+    pago, e nunca com o nome de outra pessoa na cobrança.
+    """
+    confirmados = {
+        (p.apartamento_id, p.referencia, p.tipo)
+        for p in db.query(PagamentoInformado).filter(
+            PagamentoInformado.usuario_id == usuario.id, PagamentoInformado.situacao == "confirmado")
+    }
+    itens: dict[tuple[int, str, str], list[Cobranca]] = {}
+    for c in cobrancas:
+        tipo = "internet" if c.conta.tipo == "internet" else "mes"
+        chave = (c.apartamento_id, c.conta.referencia, tipo)
+        if chave in confirmados:
+            itens.setdefault(chave, []).append(c)
+    return {
+        c.id
+        for item in itens.values()
+        if all(c.paga and (not c.morador_nome or mesmo_morador(usuario.nome, c.morador_nome)) for c in item)
+        for c in item
     }
 
 

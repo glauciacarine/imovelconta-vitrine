@@ -11,7 +11,7 @@ import app.limpar_base as limpeza
 from app.database import Base
 from app.models import (
     AcertoSaida, AguaPendente, AluguelHistorico, Apartamento, Aviso, Cobranca, Conta, PedidoSenha, Usuario,
-    UsuarioApartamento,
+    UsuarioApartamento, avisos_apartamentos,
 )
 
 HOJE = date(2026, 12, 22)
@@ -39,7 +39,7 @@ def db(tmp_path, monkeypatch):
                UsuarioApartamento(usuario_id=antiga.id, apartamento_id=apto.id),
                PedidoSenha(usuario_id=antiga.id), PedidoSenha(usuario_id=atual.id),
                AcertoSaida(usuario_id=antiga.id, apartamento_id=apto.id),
-               Aviso(titulo="Aviso", texto="Texto")])
+               Aviso(titulo="Aviso", texto="Texto", apartamento_id=apto.id, apartamentos=[apto])])
     (tmp_path / "conta.pdf").write_bytes(b"%PDF-")
     (tmp_path / "pendente.pdf").write_bytes(b"%PDF-")
     conta = Conta(tipo="agua", referencia="2026-12", valor_total_centavos=1000, arquivo="conta.pdf")
@@ -60,7 +60,7 @@ def test_apaga_o_movimento_e_mantem_pessoas_atuais(db, tmp_path):
     limpeza.limpar(db, HOJE, apagar=True)
     assert db.query(Conta).count() == 0 and db.query(Cobranca).count() == 0
     assert db.query(AguaPendente).count() == 0 and db.query(AcertoSaida).count() == 0
-    assert db.query(Aviso).count() == 0
+    assert db.query(Aviso).count() == 0 and db.query(avisos_apartamentos).count() == 0
     assert not (tmp_path / "conta.pdf").exists() and not (tmp_path / "pendente.pdf").exists()
     nomes = {u.nome for u in db.query(Usuario)}
     assert nomes == {"Atual", "Sai depois", "Adm"}  # a antiga sai; administrador nunca sai

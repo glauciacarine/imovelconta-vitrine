@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import Aviso
 from app.regras import (
     avisos_em_ordem,
+    chave_numero,
     conferir_aviso,
     mover_aviso,
     posicao_para_aviso_novo,
@@ -21,9 +22,27 @@ router = APIRouter(
 
 
 def _em_resposta(aviso: Aviso) -> dict:
-    dados = esquemas.Aviso.model_validate(aviso).model_dump()
-    dados["apartamento_numero"] = aviso.apartamento.numero if aviso.apartamento else None
-    return dados
+    apartamentos = sorted(aviso.apartamentos, key=lambda a: chave_numero(a.numero))
+    return {
+        "id": aviso.id,
+        "titulo": aviso.titulo,
+        "texto": aviso.texto,
+        "apartamento_ids": [a.id for a in apartamentos],
+        "apartamento_numeros": [a.numero for a in apartamentos],
+        "visivel": aviso.visivel,
+        "criado_em": aviso.criado_em,
+        "posicao": aviso.posicao,
+    }
+
+
+def _preencher(db: Session, aviso: Aviso, dados: esquemas.AvisoEntrada) -> None:
+    titulo, texto, apartamentos, mensagem = conferir_aviso(db, dados.titulo, dados.texto, dados.apartamento_ids)
+    if mensagem:
+        erro(mensagem)
+    aviso.titulo = titulo
+    aviso.texto = texto
+    aviso.apartamentos = apartamentos
+    aviso.apartamento_id = apartamentos[0].id if apartamentos else None
 
 
 def _buscar(db: Session, aviso_id: int) -> Aviso:
@@ -40,17 +59,9 @@ def listar(db: Session = Depends(get_db)):
 
 @router.post("", response_model=esquemas.Aviso, status_code=201)
 def criar(dados: esquemas.AvisoEntrada, db: Session = Depends(get_db)):
-    titulo, texto, mensagem = conferir_aviso(db, dados.titulo, dados.texto, dados.apartamento_id)
-    if mensagem:
-        erro(mensagem)
-
-    aviso = Aviso(
-        titulo=titulo,
-        texto=texto,
-        apartamento_id=dados.apartamento_id,
-        visivel=True,
-        posicao=posicao_para_aviso_novo(db),  # aviso novo entra no topo
-    )
+    aviso = Aviso(visivel=True)
+    _preencher(db, aviso, dados)
+    aviso.posicao = posicao_para_aviso_novo(db)  # aviso novo entra no topo
     db.add(aviso)
     db.commit()
     return _em_resposta(aviso)
@@ -68,14 +79,7 @@ def salvar_ordem(dados: esquemas.OrdemAvisos, db: Session = Depends(get_db)):
 @router.put("/{aviso_id}", response_model=esquemas.Aviso)
 def atualizar(aviso_id: int, dados: esquemas.AvisoEntrada, db: Session = Depends(get_db)):
     aviso = _buscar(db, aviso_id)
-
-    titulo, texto, mensagem = conferir_aviso(db, dados.titulo, dados.texto, dados.apartamento_id)
-    if mensagem:
-        erro(mensagem)
-
-    aviso.titulo = titulo
-    aviso.texto = texto
-    aviso.apartamento_id = dados.apartamento_id
+    _preencher(db, aviso, dados)
     db.commit()
     db.refresh(aviso)
     return _em_resposta(aviso)

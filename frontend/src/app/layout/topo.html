@@ -1,12 +1,34 @@
+@if (visualizacao.id(); as pessoa) {
+  <!-- Só a administração vê esta faixa. Daqui para baixo, tudo é igual ao que a pessoa vê -->
+  <div class="faixa-visualizacao nao-imprimir">
+    <div class="faixa-visualizacao__conteudo">
+      <span>
+        Só visualização: você está vendo o site como
+        @if (visualizacao.nome(); as nome) { <strong>{{ nome }}</strong> } @else { o(a) morador(a) }
+        vê.
+      </span>
+      <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
+    </div>
+  </div>
+}
+
 <header class="topo">
   <div class="topo__conteudo">
-    <a routerLink="/" class="marca">
+    <a [routerLink]="visualizacao.id() ? ['/admin/moradores', visualizacao.id(), 'painel'] : '/'" class="marca">
       <app-logotipo />
       <span>Imovel<span class="marca__destaque">Conta</span></span>
     </a>
 
     <nav class="menu" aria-label="Menu principal">
-      @if (auth.usuario(); as usuario) {
+      @if (visualizacao.id(); as pessoa) {
+        <!-- O menu do(a) morador(a), com as páginas da pessoa que está sendo vista -->
+        <a [routerLink]="['/admin/moradores', pessoa, 'painel']" routerLinkActive="ativo">Painel</a>
+        <a [routerLink]="['/admin/moradores', pessoa, 'historico']" routerLinkActive="ativo">Histórico de contas</a>
+        <a [routerLink]="['/admin/moradores', pessoa, 'itens']" routerLinkActive="ativo">Itens emprestados</a>
+        <span class="separador"></span>
+        <button type="button" class="menu__botao" (click)="soVisualizacao('a sua senha não foi alterada')">Trocar senha</button>
+        <button type="button" class="menu__botao" (click)="soVisualizacao('você continua no sistema')">Sair</button>
+      } @else if (auth.usuario(); as usuario) {
         @if (!usuario.trocar_senha) {
           <a routerLink="/painel" routerLinkActive="ativo">Painel</a>
 

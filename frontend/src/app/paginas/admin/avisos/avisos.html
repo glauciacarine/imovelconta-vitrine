@@ -28,11 +28,7 @@
                 }
                 <div class="dica">
                   {{ aviso.criado_em | dataBr }} ·
-                  @if (aviso.apartamento_numero) {
-                    Só para o apartamento {{ aviso.apartamento_numero }}
-                  } @else {
-                    Para todos os apartamentos
-                  }
+                  {{ paraQuem(aviso) }}
                 </div>
               </div>
 
@@ -87,13 +83,22 @@
       </div>
 
       <div class="campo">
-        <label for="apartamento_id">Para quem</label>
-        <select id="apartamento_id" formControlName="apartamento_id">
-          <option [ngValue]="null">Todos os apartamentos</option>
-          @for (apartamento of apartamentosEmOrdem(); track apartamento.id) {
-            <option [ngValue]="apartamento.id">Só o apartamento {{ apartamento.numero }}</option>
-          }
-        </select>
+        <label id="para-quem">Para quem</label>
+        <div role="group" aria-labelledby="para-quem">
+          <label class="aviso-todos">
+            <input type="checkbox" [checked]="paraTodos()" (change)="alternarTodos()">
+            Todos os apartamentos
+          </label>
+          <div class="grade-apartamentos">
+            @for (apartamento of apartamentosEmOrdem(); track apartamento.id) {
+              <label>
+                <input type="checkbox" [checked]="selecionados().has(apartamento.id)"
+                       (change)="alternarApartamento(apartamento.id)">
+                {{ apartamento.numero }}
+              </label>
+            }
+          </div>
+        </div>
       </div>
 
       <div class="botoes">

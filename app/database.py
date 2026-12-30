@@ -35,6 +35,14 @@ def atualizar_banco():
             if coluna not in colunas:
                 with engine.begin() as conexao:
                     conexao.execute(text(f"ALTER TABLE agua_pendente ADD COLUMN {coluna} {tipo}"))
+    # Aviso para vários apartamentos: os que eram de um só passam para a lista nova
+    if {"avisos", "avisos_apartamentos"} <= set(inspect(engine).get_table_names()):
+        with engine.begin() as conexao:
+            conexao.execute(text(
+                "INSERT INTO avisos_apartamentos (aviso_id, apartamento_id) "
+                "SELECT id, apartamento_id FROM avisos WHERE apartamento_id IS NOT NULL "
+                "AND id NOT IN (SELECT aviso_id FROM avisos_apartamentos)"
+            ))
     if "master" not in {c["name"] for c in inspect(engine).get_columns("usuarios")}:
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE usuarios ADD COLUMN master BOOLEAN NOT NULL DEFAULT 0"))

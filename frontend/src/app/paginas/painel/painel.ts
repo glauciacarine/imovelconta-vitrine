@@ -10,6 +10,7 @@ import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
 import { faltaPagar, valorExato, vencimentoDoMes } from '../../core/cobranca';
+import { Visualizacao } from '../../core/visualizacao.service';
 import { ChavePix, ContaDeLuz, ContaDoMorador, Painel, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
 import { Pendencias } from './pendencias';
 
@@ -65,6 +66,7 @@ export interface ProximoPagamento {
 export class PainelMorador implements OnInit {
   protected readonly api = inject(ApiService);
   private readonly dialogo = inject(Dialogo);
+  private readonly visualizacao = inject(Visualizacao);
 
   /** Vem da rota /admin/moradores/:id/painel: a administração vendo o painel de outra pessoa. */
   readonly id = input<string>();
@@ -245,9 +247,13 @@ export class PainelMorador implements OnInit {
 
   ngOnInit(): void {
     const id = this.id();
+    this.visualizacao.nome.set(null);
     const pedido = id ? this.api.painelDe(Number(id)) : this.api.painel();
     pedido.subscribe({
-      next: (dados) => this.dados.set(dados),
+      next: (dados) => {
+        this.dados.set(dados);
+        if (id) this.visualizacao.nome.set(dados.usuario.nome);
+      },
       error: (erro) => this.erro.set(mensagemDeErro(erro)),
     });
   }
@@ -319,6 +325,12 @@ export class PainelMorador implements OnInit {
   protected enviarAviso(proximo: ProximoPagamento): void {
     const id = this.apartamentoId(proximo.apartamento);
     if (!id || !proximo.referencia) return;
+    if (this.visualizando()) {
+      // A administração vê o mesmo botão, mas nunca envia um aviso em nome da pessoa
+      this.avisando.set(null);
+      this.dialogo.informar('Só visualização: nenhum aviso de pagamento foi enviado.');
+      return;
+    }
     const tipo = proximo.tipo === 'internet' ? 'internet' : 'mes';
     this.enviandoAviso.set(true);
     this.api.informarPagamento(id, proximo.referencia, tipo, this.comprovante).subscribe({

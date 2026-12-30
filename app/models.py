@@ -249,6 +249,15 @@ class ItemEmprestado(Base):
         return TIPOS_ITEM.get(self.tipo, "Outro")
 
 
+# Para quais apartamentos vai cada aviso (sem nenhuma linha = para todos)
+avisos_apartamentos = Table(
+    "avisos_apartamentos",
+    Base.metadata,
+    Column("aviso_id", ForeignKey("avisos.id"), primary_key=True),
+    Column("apartamento_id", ForeignKey("apartamentos.id"), primary_key=True),
+)
+
+
 class Aviso(Base):
     """Aviso mostrado no topo do painel dos moradores(as)."""
     __tablename__ = "avisos"
@@ -257,7 +266,8 @@ class Aviso(Base):
     titulo: Mapped[str] = mapped_column(String(150), nullable=False)
     texto: Mapped[str] = mapped_column(String(5000), nullable=False)
 
-    # Vazio = aviso para todos os apartamentos
+    # Vazio = aviso para todos os apartamentos. Preenchido = só para os apartamentos da
+    # lista abaixo (aqui fica o primeiro deles; quem vale é a lista).
     apartamento_id: Mapped[int | None] = mapped_column(ForeignKey("apartamentos.id"), nullable=True)
 
     visivel: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -266,8 +276,7 @@ class Aviso(Base):
     # Ordem de exibição (menor = mais acima). A administradora muda arrastando.
     posicao: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
-    apartamento: Mapped["Apartamento"] = relationship()
-
+    apartamentos: Mapped[list["Apartamento"]] = relationship(secondary=avisos_apartamentos)
 
 
 class PedidoSenha(Base):

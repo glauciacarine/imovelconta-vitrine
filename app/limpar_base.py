@@ -36,7 +36,7 @@ from app.config import PASTA_COMPROVANTES, PASTA_CONTAS
 from app.database import SessionLocal
 from app.models import (
     AcertoItem, AcertoSaida, AguaPendente, AluguelHistorico, Apartamento, Aviso, Cobranca, Conta, PedidoSenha,
-    MoradiaAnterior, PagamentoInformado, SugestaoIgnorada, Usuario, UsuarioApartamento,
+    MoradiaAnterior, PagamentoInformado, SugestaoIgnorada, Usuario, UsuarioApartamento, avisos_apartamentos,
 )
 from app.regras import aluguel_vigente, sincronizar_aluguel_atual
 
@@ -139,6 +139,7 @@ def limpar(db, hoje: date | None = None, apagar: bool = False, manter: list[tupl
     for acerto in acertos:
         db.query(AcertoItem).filter(AcertoItem.acerto_id == acerto.id).delete(synchronize_session=False)
         db.delete(acerto)
+    db.execute(avisos_apartamentos.delete())
     db.query(Aviso).delete(synchronize_session=False)
     for linha in alugueis:
         db.delete(linha)

@@ -3,23 +3,6 @@
 }
 
 @if (dados(); as painel) {
-  @if (visualizando()) {
-    <div class="aviso aviso--alerta faixa-visualizacao">
-      <span>
-        Você está vendo o painel de <strong>{{ painel.usuario.nome }}</strong> do jeito que aparece para essa pessoa. Só visualização.
-      </span>
-      <span class="faixa-visualizacao__botoes">
-        @if (ehHistorico()) {
-          <a [routerLink]="['/admin/moradores', id(), 'painel']" class="botao botao--pequeno botao--contorno">Ver painel</a>
-        } @else {
-          <a [routerLink]="['/admin/moradores', id(), 'historico']" class="botao botao--pequeno botao--contorno">Ver histórico de contas</a>
-        }
-        <a [routerLink]="['/admin/moradores', id(), 'itens']" class="botao botao--pequeno botao--contorno">Ver itens emprestados</a>
-        <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
-      </span>
-    </div>
-  }
-
   <div class="cabecalho-pagina">
     @if (ehHistorico()) {
       <h1>Histórico de contas</h1>
@@ -172,7 +155,7 @@
               @if (proximo.referencia && !proximo.paga) {
                 @if (jaInformado(proximo)) {
                   <span class="etiqueta etiqueta--informado avisar-pagamento__etiqueta">Pagamento informado · aguardando confirmação</span>
-                } @else if (!visualizando()) {
+                } @else {
                   @if (avisando() === chaveDo(proximo)) {
                     <span class="avisar-pagamento">
                       <label class="dica" [for]="'comprovante-' + chaveDo(proximo)">Comprovante (opcional): PDF ou foto, até 1 MB (demonstração)</label>

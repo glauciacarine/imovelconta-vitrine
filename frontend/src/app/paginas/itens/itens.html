@@ -3,18 +3,6 @@
 }
 
 @if (dados(); as painel) {
-  @if (visualizando()) {
-    <div class="aviso aviso--alerta faixa-visualizacao">
-      <span>
-        Você está vendo os itens emprestados de <strong>{{ painel.usuario.nome }}</strong> do jeito que aparecem para essa pessoa.
-      </span>
-      <span class="faixa-visualizacao__botoes">
-        <a [routerLink]="['/admin/moradores', id(), 'painel']" class="botao botao--pequeno botao--contorno">Ver painel</a>
-        <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
-      </span>
-    </div>
-  }
-
   <div class="cabecalho-pagina">
     <h1>Itens emprestados</h1>
     <p>Itens do prédio que estão com você e devem ser devolvidos ao sair.</p>

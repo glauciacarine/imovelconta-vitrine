@@ -10,7 +10,7 @@ export interface Pergunta {
 export interface Aviso {
   id: number;
   texto: string;
-  tipo: 'sucesso' | 'erro';
+  tipo: 'sucesso' | 'erro' | 'informacao';
 }
 
 /** Palavras que viram o texto do botão, e as que deixam o botão vermelho. */
@@ -64,9 +64,14 @@ export class Dialogo {
     this.mostrar(texto, 'erro');
   }
 
+  /** Uma explicação, sem dizer que deu certo ou errado. */
+  informar(texto: string): void {
+    this.mostrar(texto, 'informacao');
+  }
+
   private mostrar(texto: string, tipo: Aviso['tipo']): void {
     const id = this.proximoId++;
     this.avisos.update((lista) => [...lista, { id, texto, tipo }]);
-    setTimeout(() => this.avisos.update((lista) => lista.filter((a) => a.id !== id)), tipo === 'erro' ? 6000 : 3000);
+    setTimeout(() => this.avisos.update((lista) => lista.filter((a) => a.id !== id)), tipo === 'sucesso' ? 3000 : 6000);
   }
 }

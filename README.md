@@ -43,7 +43,7 @@ um painel próprio, sem expor os dados dos outros.
 - **Apartamentos**, com um menu próprio em quatro partes: **Dados** (com a área somada dos cômodos), **Valores** (com o **histórico do aluguel**, o mês em que cada valor passa a valer e o aviso do próximo reajuste), **Medidas** (m², 3 casas decimais) e **Itens emprestados** por categoria. A instalação de luz guarda também o **número antigo**, para as contas de antes da troca.
 - **Moradores(as):** responsável, mudança (datas e leituras do relógio de luz), **Moradores antigos** e **acerto de saída**: mês de 30 dias, aluguel, condomínio e IPTU pagos adiantado (volta a parte dos dias não morados), água remanescente **sugerida pela última conta de água** (÷ 30 × dias morados, editável), luz pela **regra de 3 calculada na tela enquanto se digita**, pintura, limpeza e descontos; saldo arredondado para o real mais próximo; a administração escolhe se o acerto **aparece para o(a) morador(a)** ou fica só para ela; imprime ou salva em PDF.
 - **Importação do histórico** de cada morador(a) a partir de arquivos Word em formatos diferentes (tabela e texto antigo), com modo de teste, sem duplicar nada ao rodar de novo.
-- Avisos (mural), redes Wi-Fi, prédio, administradores, "ver como o(a) morador(a) vê".
+- Avisos (mural), para todos ou só para os apartamentos marcados; redes Wi-Fi, prédio, administradores, "ver como o(a) morador(a) vê".
 
 **Morador(a)**
 - Painel com o apartamento, endereço, Wi-Fi, contas do mês, avisos e o acerto de saída.

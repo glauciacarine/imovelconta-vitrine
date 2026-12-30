@@ -35,8 +35,11 @@ export class Avisos implements OnInit {
   protected readonly form = inject(NonNullableFormBuilder).group({
     titulo: ['', [Validators.required, Validators.maxLength(150)]],
     texto: ['', Validators.required],
-    apartamento_id: [null as number | null], // null = todos os apartamentos
   });
+
+  /** "Todos os apartamentos" marcado. Ao marcar um apartamento, ele se desmarca sozinho. */
+  protected readonly paraTodos = signal(true);
+  protected readonly selecionados = signal<ReadonlySet<number>>(new Set());
 
   ngOnInit(): void {
     this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
@@ -84,18 +87,44 @@ export class Avisos implements OnInit {
     setTimeout(() => this.ordemSalva.set(false), 2000);
   }
 
+  // ---------- Para quem ----------
+
+  paraQuem(aviso: Aviso): string {
+    const numeros = aviso.apartamento_numeros;
+    if (!numeros.length) return 'Para todos os apartamentos';
+    if (numeros.length === 1) return `Só para o apartamento ${numeros[0]}`;
+    return `Só para os apartamentos ${numeros.slice(0, -1).join(', ')} e ${numeros[numeros.length - 1]}`;
+  }
+
+  alternarTodos(): void {
+    this.escolher(!this.paraTodos(), []);
+  }
+
+  alternarApartamento(id: number): void {
+    const novo = new Set(this.selecionados());
+    if (!novo.delete(id)) novo.add(id);
+    this.escolher(false, novo);
+  }
+
+  private escolher(todos: boolean, ids: Iterable<number>): void {
+    this.paraTodos.set(todos);
+    this.selecionados.set(new Set(ids));
+  }
+
   // ---------- Criar e editar ----------
 
   editar(aviso: Aviso): void {
     this.editando.set(aviso);
     this.erroFormulario.set(null);
-    this.form.setValue({ titulo: aviso.titulo, texto: aviso.texto, apartamento_id: aviso.apartamento_id });
+    this.form.setValue({ titulo: aviso.titulo, texto: aviso.texto });
+    this.escolher(!aviso.apartamento_ids.length, aviso.apartamento_ids);
   }
 
   cancelarEdicao(): void {
     this.editando.set(null);
     this.erroFormulario.set(null);
     this.form.reset();
+    this.escolher(true, []);
   }
 
   salvar(): void {
@@ -103,10 +132,17 @@ export class Avisos implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    if (!this.paraTodos() && !this.selecionados().size) {
+      this.erroFormulario.set('Marque pelo menos um apartamento, ou Todos os apartamentos.');
+      return;
+    }
     this.erroFormulario.set(null);
     this.salvando.set(true);
 
-    const dados = this.form.getRawValue();
+    const dados = {
+      ...this.form.getRawValue(),
+      apartamento_ids: this.paraTodos() ? null : [...this.selecionados()],
+    };
     const emEdicao = this.editando();
     const pedido = emEdicao ? this.api.atualizarAviso(emEdicao.id, dados) : this.api.criarAviso(dados);
 

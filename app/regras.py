@@ -153,7 +153,7 @@ def conferir_uc_anterior(
 
 def motivo_para_nao_excluir_apartamento(db: Session, apartamento: Apartamento) -> str | None:
     """Explica por que o apartamento não pode ser excluído (ou None se pode)."""
-    if db.query(Aviso).filter(Aviso.apartamento_id == apartamento.id).first():
+    if db.query(Aviso).filter(Aviso.apartamentos.any(Apartamento.id == apartamento.id)).first():
         return (
             f"O apartamento {apartamento.numero} tem avisos direcionados a ele. "
             "Exclua ou mude esses avisos antes (em Avisos)."
@@ -293,17 +293,23 @@ def conferir_endereco(uf: str | None, cep: str | None):
 
 # ---------- Avisos ----------
 
-def conferir_aviso(db: Session, titulo: str | None, texto: str | None, destino: int | None):
-    """Devolve (titulo, texto, erro)."""
+def conferir_aviso(db: Session, titulo: str | None, texto: str | None, destinos: list[int] | None):
+    """Devolve (titulo, texto, apartamentos, erro). destinos = None: para todos os apartamentos."""
     titulo = (titulo or "").strip()
     texto = (texto or "").strip()
     if not titulo:
-        return titulo, texto, "Informe o título do aviso."
+        return titulo, texto, [], "Informe o título do aviso."
     if not texto:
-        return titulo, texto, "Escreva o texto do aviso."
-    if destino is not None and db.get(Apartamento, destino) is None:
-        return titulo, texto, "Apartamento inválido."
-    return titulo, texto, None
+        return titulo, texto, [], "Escreva o texto do aviso."
+    if destinos is None:
+        return titulo, texto, [], None
+    ids = set(destinos)
+    if not ids:
+        return titulo, texto, [], "Marque pelo menos um apartamento, ou Todos os apartamentos."
+    apartamentos = db.query(Apartamento).filter(Apartamento.id.in_(ids)).all()
+    if len(apartamentos) != len(ids):
+        return titulo, texto, [], "Algum apartamento escolhido não existe mais. Recarregue a página."
+    return titulo, texto, sorted(apartamentos, key=lambda a: chave_numero(a.numero)), None
 
 
 def avisos_em_ordem(db: Session) -> list[Aviso]:

@@ -236,8 +236,8 @@ export interface Aviso {
   id: number;
   titulo: string;
   texto: string;
-  apartamento_id: number | null;
-  apartamento_numero: string | null;
+  apartamento_ids: number[]; // vazio = para todos
+  apartamento_numeros: string[];
   visivel: boolean;
   criado_em: string;
   posicao: number;
@@ -246,7 +246,7 @@ export interface Aviso {
 export interface AvisoEntrada {
   titulo: string;
   texto: string;
-  apartamento_id: number | null; // null = para todos
+  apartamento_ids: number[] | null; // null = para todos
 }
 
 // ---------- Administradoras ----------

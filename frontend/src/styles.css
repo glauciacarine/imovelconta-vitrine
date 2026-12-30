@@ -430,7 +430,7 @@ form.em-linha { margin: 0; }
 .wifi__rede { display: flex; flex-direction: column; gap: 10px; }
 .wifi__rede + .wifi__rede { padding-top: 10px; border-top: 1px dashed var(--cor-borda); }
 
-/* Aba Wi-Fi: escolha dos apartamentos */
+/* Aba Wi-Fi e Avisos: escolha dos apartamentos */
 .grade-apartamentos {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
@@ -448,6 +448,8 @@ form.em-linha { margin: 0; }
 }
 .grade-apartamentos input { width: auto; margin: 0; flex: none; }
 .grade-apartamentos label:has(input:checked) { background: var(--cor-primaria-clara); border-color: var(--cor-primaria); }
+.aviso-todos { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; font-weight: 500; }
+.aviso-todos input { width: auto; margin: 0; flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .apartamento-endereco + .apartamento-endereco { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cor-borda); }
 .selo-apartamento {
@@ -514,8 +516,12 @@ textarea { resize: vertical; line-height: 1.5; }
 .botao-icone:disabled { opacity: 0.35; cursor: default; }
 .botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
 
-/* Faixa do administrador vendo o painel de uma moradora */
-.faixa-visualizacao {
+/* Faixa do administrador vendo o site como uma moradora vê: fica acima do topo */
+.faixa-visualizacao { background: var(--cor-alerta-fundo); color: var(--cor-alerta); font-size: 0.95rem; }
+.faixa-visualizacao__conteudo {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 8px 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -961,8 +967,6 @@ a.conta-luz__acao { text-decoration: none; color: var(--cor-primaria); }
 a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
 .conta-luz--fixa:hover .conta-luz__acao { background: none; color: var(--cor-primaria); }
 .conta-luz--fixa .conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
-
-.faixa-visualizacao__botoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Menu com submenus (Cobranças, Cadastros) ---------- */
 .submenu { position: relative; }
