@@ -93,6 +93,9 @@
             <th>Valor</th>
             <th>Vencimento</th>
             <th>Situação</th>
+            @if (abaAtual() === 'luz') {
+              <th>Ações</th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -175,6 +178,17 @@
                   <span class="etiqueta etiqueta--alerta">Em aberto</span>
                 }
               </td>
+              @if (abaAtual() === 'luz') {
+                <td data-rotulo="Ações">
+                  @if (linha.conta_id) {
+                    <button type="button" class="botao botao--pequeno botao--perigo" [disabled]="excluindo() !== null"
+                            [attr.aria-label]="'Excluir a conta de luz de ' + (linha.referencia | mesBr) + ' do apartamento ' + linha.apartamento_numero"
+                            (click)="excluirLuz(linha)">
+                      {{ excluindo() === linha.conta_id ? 'Excluindo…' : 'Excluir' }}
+                    </button>
+                  }
+                </td>
+              }
             </tr>
           }
         </tbody>

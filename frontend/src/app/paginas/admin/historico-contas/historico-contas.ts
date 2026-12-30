@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { Icone } from '../../../compartilhado/icone';
 import { SeloSituacao } from '../../../compartilhado/selo-situacao';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../../core/formatos';
 import { HistoricoDeContas, LinhaHistoricoContas } from '../../../core/modelos';
@@ -31,6 +32,7 @@ function mesAnteriorA(referencia: string): string {
 })
 export class HistoricoContas implements OnInit {
   protected readonly api = inject(ApiService);
+  private readonly dialogo = inject(Dialogo);
 
   /** Vêm do endereço: /admin/historico-contas?apto=3&morador=5&mes=2026-11 */
   readonly apto = input<string>();
@@ -70,6 +72,37 @@ export class HistoricoContas implements OnInit {
       },
     });
   }
+
+  /** A conta de luz que está sendo excluída agora. */
+  protected readonly excluindo = signal<number | null>(null);
+
+  /** Exclui só esta conta de luz e o PDF dela. As outras contas do mês não mudam. */
+  protected async excluirLuz(linha: LinhaHistoricoContas): Promise<void> {
+    const id = linha.conta_id;
+    if (linha.tipo !== 'luz' || !id || this.excluindo() !== null) return;
+    const [ano, mes] = linha.referencia.split('-');
+    const qual = `a conta de luz de ${mes}/${ano} do apartamento ${linha.apartamento_numero}`;
+    const confirmou = await this.dialogo.confirmar(
+      `Excluir ${qual}? Só esta conta e o PDF dela serão apagados, e ela deixa de aparecer no painel ` +
+        'de quem a vê hoje. Não dá para desfazer.',
+      { botao: 'Excluir' },
+    );
+    if (!confirmou) return;
+
+    this.excluindo.set(id);
+    this.api.excluirConta(id).subscribe({
+      next: () => {
+        this.excluindo.set(null);
+        this.dialogo.sucesso(`Conta de luz de ${mes}/${ano} do apartamento ${linha.apartamento_numero} excluída`);
+        this.carregar();
+      },
+      error: (erro) => {
+        this.excluindo.set(null);
+        this.dialogo.erro(mensagemDeErro(erro));
+      },
+    });
+  }
+
   private readonly todas = computed<LinhaHistoricoContas[]>(() => this.dados()?.linhas ?? []);
   /** As linhas de cada aba: cobranças (do mês e internet), luz e água. */
   protected readonly porAba = computed<Record<Aba, LinhaHistoricoContas[]>>(() => ({
