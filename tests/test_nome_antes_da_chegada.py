@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api import contas, painel
 from app.api.contas import nome_dos_moradores
 from app.api.painel import montar_painel
 from app.corrigir_nomes_antes_da_chegada import corrigir, sem_o_nome
@@ -14,8 +15,18 @@ from app.database import Base
 from app.models import Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 
 
+class DiaFixo(date):
+    """Para os testes, hoje é sempre 15/12/2026: o resultado não muda com o passar do tempo."""
+
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 15)
+
+
 @pytest.fixture
-def db():
+def db(monkeypatch):
+    monkeypatch.setattr(contas, "date", DiaFixo)
+    monkeypatch.setattr(painel, "date", DiaFixo)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     s = sessionmaker(bind=engine)()

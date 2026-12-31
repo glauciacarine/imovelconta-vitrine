@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
+from app.api.painel import contas_de_luz_da_pessoa
 from app.config import ESPACO_PDFS_MB, PASTA_COMPROVANTES, PASTA_CONTAS, PDF_MAXIMO_MB, TAMANHO_MAXIMO_PDF
 from app.leitura_pdf import encontrar_apartamentos, ucs_do_apartamento, encontrar_vencimento, extrair_texto, ler_conta_de_agua
 from app.database import get_db
@@ -1130,13 +1131,9 @@ def baixar_pdf(
     conta = _buscar(db, conta_id)
 
     if not usuario.administrador:
-        # A moradora só baixa a conta de luz de um apartamento dela.
+        # Só as contas de luz que aparecem no painel da pessoa (a mesma regra, em painel.py).
         # O PDF da água (a conta do prédio inteiro) é só da administração.
-        dela = {
-            linha.apartamento_id
-            for linha in db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id)
-        }
-        permitido = conta.tipo == "energia" and conta.apartamento_id in dela
+        permitido = conta.tipo == "energia" and conta.id in {c.id for c in contas_de_luz_da_pessoa(db, usuario)}
         if not permitido:
             erro("Conta não encontrada.", 404)  # 404, e não 403: não revela que a conta existe
 

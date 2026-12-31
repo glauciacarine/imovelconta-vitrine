@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.models import TIPOS_CONSUMO, Apartamento, Aviso, Cobranca, Predio, Usuario, UsuarioApartamento
+from app.models import TIPOS_CONSUMO, Apartamento, Aviso, Cobranca, Conta, MoradiaAnterior, Predio, Usuario, UsuarioApartamento
 from app.security import login_valido
 
 
@@ -159,7 +159,12 @@ def motivo_para_nao_excluir_apartamento(db: Session, apartamento: Apartamento) -
             "Exclua ou mude esses avisos antes (em Avisos)."
         )
 
-    if db.query(Cobranca).filter(Cobranca.apartamento_id == apartamento.id).first():
+    # As contas de luz não viram cobrança, mas também são histórico do apartamento
+    tem_contas = (
+        db.query(Cobranca).filter(Cobranca.apartamento_id == apartamento.id).first()
+        or db.query(Conta).filter(Conta.apartamento_id == apartamento.id).first()
+    )
+    if tem_contas:
         return (
             f"O apartamento {apartamento.numero} tem contas lançadas. "
             "Para não perder o histórico, desative o apartamento em vez de excluir."
@@ -177,6 +182,8 @@ def motivo_para_nao_excluir_apartamento(db: Session, apartamento: Apartamento) -
         db.query(UsuarioApartamento)
         .filter(UsuarioApartamento.apartamento_id == apartamento.id)
         .first()
+        # quem morou aqui e trocou de apartamento: o período continua no cadastro da pessoa
+        or db.query(MoradiaAnterior).filter(MoradiaAnterior.apartamento_id == apartamento.id).first()
     )
     if tem_pessoa:
         return (

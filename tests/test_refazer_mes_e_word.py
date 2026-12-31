@@ -9,15 +9,24 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api import esquemas
+from app.api import contas, esquemas
 from app.api.contas import gerar_cobrancas_do_mes, refazer_cobrancas_do_mes
 from app.database import Base
 from app.historico_word import gerar_docx, linhas_do_historico, valor_br
 from app.models import AluguelHistorico, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 
 
+class DiaFixo(date):
+    """Para os testes, hoje é sempre 15/12/2026: o resultado não muda com o passar do tempo."""
+
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 15)
+
+
 @pytest.fixture
-def db():
+def db(monkeypatch):
+    monkeypatch.setattr(contas, "date", DiaFixo)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     s = sessionmaker(bind=engine)()
