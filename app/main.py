@@ -1,13 +1,21 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import models  # noqa: F401 (precisa ser importado para criar as tabelas)
 from app.api import router as api_router
 from app.config import BASE_DIR, NOME_SISTEMA, PRODUCAO, SECRET_KEY
 from app.database import Base, atualizar_banco, engine
+from app.registro import anotar_erro
 
-app = FastAPI(title=NOME_SISTEMA, version="0.2.0")
+# A documentação automática (/docs) lista todos os endereços da API: só abre fora da produção
+app = FastAPI(
+    title=NOME_SISTEMA,
+    version="0.2.0",
+    docs_url=None if PRODUCAO else "/docs",
+    redoc_url=None if PRODUCAO else "/redoc",
+    openapi_url=None if PRODUCAO else "/openapi.json",
+)
 
 Base.metadata.create_all(bind=engine)
 atualizar_banco()
@@ -17,6 +25,15 @@ app.add_middleware(
     secret_key=SECRET_KEY,
     https_only=PRODUCAO,
 )
+
+
+@app.exception_handler(Exception)
+def erro_inesperado(request: Request, falha: Exception):
+    """Anota o erro (sem dados pessoais). A resposta é a mesma de antes: 500, sem detalhes."""
+    rota = getattr(request.scope.get("route"), "path", "rota desconhecida")
+    anotar_erro(f"{request.method} {rota}", falha)
+    return PlainTextResponse("Internal Server Error", status_code=500)
+
 
 # API JSON usada pelo front-end em Angular (todas as rotas começam com /api)
 app.include_router(api_router)

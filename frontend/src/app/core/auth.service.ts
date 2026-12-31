@@ -18,6 +18,9 @@ export class AuthService {
   private readonly usuarioAtual = signal<UsuarioSessao | null>(null);
   private sessaoVerificada = false;
 
+  /** Acabou de trocar a senha: a tela de login avisa para entrar com a nova. */
+  readonly senhaTrocada = signal(false);
+
   readonly usuario = this.usuarioAtual.asReadonly();
   readonly logado = computed(() => this.usuarioAtual() !== null);
   readonly administradora = computed(() => this.usuarioAtual()?.administrador ?? false);
@@ -38,18 +41,28 @@ export class AuthService {
   entrar(identificador: string, senha: string): Observable<UsuarioSessao> {
     return this.http
       .post<UsuarioSessao>('/api/auth/login', { identificador, senha })
-      .pipe(tap((usuario) => this.definir(usuario)));
+      .pipe(
+        tap((usuario) => {
+          this.senhaTrocada.set(false);
+          this.definir(usuario);
+        }),
+      );
   }
 
   sair(): Observable<unknown> {
     return this.http.post('/api/auth/logout', {}).pipe(finalize(() => this.definir(null)));
   }
 
-  /** A própria pessoa troca a senha (precisa da senha atual). */
+  /** Troca a senha (precisa da atual). O servidor encerra o acesso em todos os aparelhos, inclusive neste. */
   trocarSenha(senhaAtual: string, novaSenha: string): Observable<unknown> {
     return this.http
       .post('/api/auth/senha', { senha_atual: senhaAtual, nova_senha: novaSenha })
-      .pipe(tap(() => this.usuarioAtual.update((u) => (u ? { ...u, trocar_senha: false } : u))));
+      .pipe(
+        tap(() => {
+          this.senhaTrocada.set(true);
+          this.definir(null);
+        }),
+      );
   }
 
   /** "Esqueci minha senha": avisa a administração (não precisa estar logado). */

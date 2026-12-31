@@ -117,7 +117,7 @@ export class PainelMorador implements OnInit {
       // A cobrança do mês é exata, com os centavos
       grupo.total = valorExato(grupo.total);
       grupo.aberto = faltaPagar(grupo.total, pagos.get(grupo) ?? 0);
-      // Um vencimento para o mês todo: o das cobranças geradas, ou o dia 5 do mês seguinte
+      // Um vencimento para o mês todo: o das cobranças geradas, ou o dia 5 do próprio mês
       grupo.vencimento =
         grupo.itens.find((c) => c.tipo !== 'agua' && c.vencimento)?.vencimento ?? vencimentoDoMes(grupo.referencia);
     }

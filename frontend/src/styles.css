@@ -297,8 +297,6 @@ input:focus, select:focus, textarea:focus {
 
 .botao--perigo:hover { background: var(--cor-erro-fundo); }
 
-form.em-linha { margin: 0; }
-
 .botoes { display: flex; gap: 12px; align-items: center; }
 
 /* ---------- Botões de ícone (editar / excluir) ---------- */
@@ -512,7 +510,6 @@ textarea { resize: vertical; line-height: 1.5; }
     user-select: none;
 }
 .aviso-admin__topo > div:first-of-type { flex: 1; }
-.aviso-admin--arrastando { opacity: 0.4; background: var(--cor-primaria-clara); }
 .botao-icone:disabled { opacity: 0.35; cursor: default; }
 .botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
 
@@ -590,7 +587,6 @@ textarea { resize: vertical; line-height: 1.5; }
 .conta-luz__texto { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .conta-luz__texto .dica { margin-top: 2px; }
 .conta-luz__situacao { margin-top: 4px; }
-.conta-admin__situacao { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 
 .conta-luz__acao {
     flex: none;
@@ -630,35 +626,6 @@ textarea { resize: vertical; line-height: 1.5; }
     font-size: 1.1rem;
 }
 
-.recursos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-}
-
-.recurso {
-    background: var(--cor-cartao);
-    border: 1px solid var(--cor-borda);
-    border-radius: var(--raio);
-    padding: 20px;
-}
-
-.recurso h3 { font-size: 1rem; margin-bottom: 4px; }
-.recurso p { margin: 0; color: var(--cor-texto-suave); font-size: 0.9rem; }
-
-.recurso__icone {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--cor-primaria-clara);
-    color: var(--cor-primaria);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 12px;
-    font-size: 1.1rem;
-}
-
 /* ---------- Login ---------- */
 
 .caixa-login {
@@ -682,23 +649,6 @@ textarea { resize: vertical; line-height: 1.5; }
 .caixa-login .subtitulo { text-align: center; color: var(--cor-texto-suave); margin: 0 0 24px; }
 
 /* ---------- Painel ---------- */
-
-.lista-apartamentos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.lista-apartamentos li {
-    background: var(--cor-primaria-clara);
-    color: var(--cor-primaria-escura);
-    font-weight: 600;
-    padding: 10px 18px;
-    border-radius: 8px;
-}
 
 /* ---------- Rodapé ---------- */
 
@@ -926,7 +876,7 @@ textarea.ng-invalid.ng-touched {
 .editar-valor__botoes { display: flex; flex-wrap: wrap; gap: 4px; }
 .editar-valor__botoes .botao--pequeno { padding: 2px 8px; font-size: 0.75rem; }
 .editar-valor .texto-erro { color: var(--cor-erro); font-size: 0.8rem; max-width: 12rem; }
-.divisao-agua, .luz-manual { margin-top: 8px; }
+.luz-manual { margin-top: 8px; }
 .lancadas-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
 .lancadas-topo h2 { margin-bottom: 4px; }
 .resumo-mes__linha { display: flex; gap: 8px; align-items: stretch; }
@@ -938,16 +888,10 @@ textarea.ng-invalid.ng-touched {
 .lancada-marcar input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
 .lancada-detalhe { display: block; }
 .lancada-todas { margin: 4px 0 4px; }
-.lancada-contas { margin: 8px 0 0 28px; }
-.lancada-contas summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; font-size: 0.9rem; }
-.lancada-conta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 8px 0; border-bottom: 1px solid var(--cor-borda); }
-.lancada-conta .conta-admin__situacao { display: inline-flex; margin: 0 0 0 6px; }
 
-.divisao-agua summary, .luz-manual summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; }
+.luz-manual summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; }
 .luz-manual { border-top: 1px solid var(--cor-borda); padding-top: 12px; margin-top: 16px; }
 .luz-manual[open] summary { margin-bottom: 12px; }
-.detalhe-cobranca { display: block; }
 /* Rateio da água no cartão estreito: sem barra de rolagem */
 .leitura-agua { padding: 10px; }
 .leitura-agua table { width: 100%; }
@@ -1102,7 +1046,6 @@ a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
 .texto-longo h2 { font-size: 1.15rem; margin: 26px 0 8px; }
 .texto-longo ul { padding-left: 22px; }
 .texto-longo li { margin-bottom: 6px; }
-.texto-centro { text-align: center; }
 .linha-vazia td { color: var(--cor-texto-suave); }
 
 /* Itens emprestados: botões do formulário de edição e a linha que está sendo editada */
@@ -1110,10 +1053,6 @@ a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
 tr.linha-editando td { background: var(--cor-primaria-clara); }
 
 /* Histórico de contas da moradora: botões do PDF da luz dentro da célula */
-.historico-luz__pdf { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-@media (max-width: 760px) {
-  .tabela-cartoes .historico-luz__pdf { justify-content: flex-end; }
-}
 
 /* Acerto de saída */
 .acerto-grupo { margin-top: 16px; }

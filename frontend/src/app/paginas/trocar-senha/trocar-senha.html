@@ -9,9 +9,6 @@
 </div>
 
 <section class="cartao cartao--estreito">
-  @if (sucesso()) {
-    <div class="aviso aviso--sucesso">Senha alterada! Use a nova senha na próxima vez que entrar.</div>
-  }
   @if (erro()) {
     <div class="aviso aviso--erro">{{ erro() }}</div>
   }
@@ -36,8 +33,10 @@
              [class.ng-invalid]="form.hasError('senhasDiferentes')">
     </div>
 
+    <p class="dica">Ao salvar, o seu acesso termina em todos os aparelhos, inclusive neste. É só entrar de novo com a nova senha.</p>
+
     <button type="submit" class="botao" [disabled]="enviando()">
-      {{ enviando() ? 'Salvando...' : (auth.precisaTrocarSenha() ? 'Criar senha e continuar' : 'Trocar senha') }}
+      {{ enviando() ? 'Salvando...' : (auth.precisaTrocarSenha() ? 'Criar senha' : 'Trocar senha') }}
     </button>
   </form>
 </section>

@@ -123,7 +123,7 @@
                   <div class="dica">{{ linha.descricao }}</div>
                 }
                 @if (linha.ativo) {
-                  <label class="mostrar-cobranca" title="Mostrar cobrança: desmarque para a moradora não ver a cobrança e a internet deste mês">
+                  <label class="mostrar-cobranca" title="Mostrar cobrança: desmarque para o(a) morador(a) não ver a cobrança e a internet deste mês">
                     <input type="checkbox" [checked]="!ocultas().includes(linha.apartamentoId)"
                            [disabled]="salvandoMostrar() === linha.apartamentoId"
                            (change)="mostrarCobranca(linha, $any($event.target).checked)">

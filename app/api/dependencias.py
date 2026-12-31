@@ -1,9 +1,12 @@
+import hmac
+
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Usuario
 from app.regras import pode_entrar
+from app.security import marca_da_senha
 
 
 def usuario_logado(request: Request, db: Session = Depends(get_db)) -> Usuario:
@@ -11,8 +14,12 @@ def usuario_logado(request: Request, db: Session = Depends(get_db)) -> Usuario:
     usuario_id = request.session.get("usuario_id")
     usuario = db.get(Usuario, usuario_id) if usuario_id else None
 
-    if usuario is None or not pode_entrar(usuario):  # inativo ou já passou da data de saída
-        request.session.pop("usuario_id", None)
+    # A senha mudou depois deste login: o acesso termina em todos os aparelhos
+    senha_atual = usuario is not None and hmac.compare_digest(
+        str(request.session.get("senha", "")), marca_da_senha(usuario.senha_hash))
+
+    if usuario is None or not senha_atual or not pode_entrar(usuario):  # inativo ou já passou da data de saída
+        request.session.clear()
         raise HTTPException(status_code=401, detail="Faça login para continuar.")
 
     return usuario

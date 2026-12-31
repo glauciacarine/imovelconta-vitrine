@@ -1,6 +1,6 @@
 """Gera sozinho as cobranças do mês seguinte e avisa a administração por e-mail.
 
-Roda pelo cron do servidor no dia 28 de cada mês. No dia 28/12, gera as cobranças
+Roda pelo cron do servidor no dia 26 de cada mês. No dia 26/12, gera as cobranças
 de janeiro, com vencimento no dia 5 (o mesmo que o botão "Gerar cobranças do mês"
 faz sem vencimento informado). Rodar de novo não duplica nada: o que já existe é pulado.
 
@@ -21,6 +21,7 @@ from app.api.contas import gerar_cobrancas_do_mes
 from app.database import SessionLocal
 from app.notificar import avisar as enviar_aviso
 from app.regras import mes_seguinte
+from app.registro import anotar_erro
 
 NOMES_DOS_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
                    "agosto", "setembro", "outubro", "novembro", "dezembro"]
@@ -44,6 +45,7 @@ def gerar(referencia: str, avisar=enviar_aviso) -> bool:
         return False
     except Exception as falha:
         db.rollback()
+        anotar_erro("gerar as cobranças do mês", falha)
         avisar(f"ImovelConta: erro ao gerar as cobranças de {nome_do_mes(referencia)}. "
                "Gere pelo site e veja o log do servidor.")
         print(f"{type(falha).__name__}: {falha}", file=sys.stderr)

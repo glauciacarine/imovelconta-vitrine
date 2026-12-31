@@ -14,6 +14,8 @@ import urllib.error
 import urllib.request
 from datetime import date, timedelta
 
+from app.registro import anotar_erro
+
 ENDERECO = "https://api.cloudflare.com/client/v4/graphql"
 CONSULTA = """
 query Visitas($conta: string, $site: string, $inicio: Date, $fim: Date) {
@@ -99,10 +101,12 @@ def buscar_visitas(hoje: date | None = None, pedir=None) -> dict:
             grupos = contas[0].get("rumPageloadEventsAdaptiveGroups", []) if contas else []
             dados = {"configurado": True, "erro": None, "hosts": montar(grupos, hoje, hosts)}
     except urllib.error.HTTPError as falha:
+        anotar_erro("visitas do Cloudflare", falha)
         dados = {"configurado": True, "hosts": [], "erro": (
             "O Cloudflare não aceitou o token (confira a permissão Account Analytics: Read)."
             if falha.code in (401, 403) else f"O Cloudflare respondeu com erro {falha.code}.")}
-    except Exception:  # noqa: BLE001
+    except Exception as falha:  # noqa: BLE001
+        anotar_erro("visitas do Cloudflare", falha)
         dados = {"configurado": True, "erro": "Não consegui falar com o Cloudflare agora. Tente de novo mais tarde.",
                  "hosts": []}
     if pedir is None and not dados["erro"]:

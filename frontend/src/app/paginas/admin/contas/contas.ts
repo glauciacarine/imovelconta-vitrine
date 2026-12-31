@@ -300,7 +300,7 @@ export class Contas implements OnInit {
     };
   });
 
-  /** Vencimento da cobrança do mês: o das cobranças geradas, ou o dia 5 do mês seguinte. */
+  /** Vencimento da cobrança do mês: o das cobranças geradas, ou o dia 5 do próprio mês. */
   protected readonly vencimentoDoMes = computed(() => {
     const gerada = this.contasDoMes().find((c) => TIPOS_COBRANCA_DO_MES.includes(c.tipo) && c.tipo !== 'agua' && c.vencimento);
     return gerada?.vencimento ?? vencimentoDoMes(this.mesResumo());
@@ -406,7 +406,7 @@ export class Contas implements OnInit {
   });
 
   constructor() {
-    // Mudou o mês: o vencimento acompanha (dia 5 do mês seguinte)
+    // Mudou o mês: o vencimento acompanha (dia 5 do próprio mês)
     this.formMes.controls.referencia.valueChanges.subscribe((referencia) => {
       if (referencia) this.formMes.controls.vencimento.setValue(vencimentoDoMes(referencia));
     });

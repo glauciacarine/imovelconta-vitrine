@@ -361,8 +361,8 @@ class Conta(Base):
     referencia: Mapped[str] = mapped_column(String(7), nullable=False)  # mês da conta, "AAAA-MM"
     vencimento: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-    # Valores em centavos (8740 = R$ 87,40). Com número inteiro, a soma das
-    # partes da água sempre fecha com o total, sem erro de arredondamento.
+    # Valores em centavos (8740 = R$ 87,40), sem erro de conta do computador. Na água, cada
+    # parte é arredondada para o centavo: a soma pode diferir do total em poucos centavos.
     valor_total_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # Água: parte do total que é taxa de serviço (dividida igualmente entre os apartamentos)

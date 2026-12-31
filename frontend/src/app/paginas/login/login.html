@@ -7,6 +7,9 @@
   <h1>Entrar</h1>
   <p class="subtitulo">Use seu e-mail ou nome de usuário e a sua senha.</p>
 
+  @if (auth.senhaTrocada()) {
+    <div class="aviso aviso--sucesso">Senha alterada! Entre com a nova senha.</div>
+  }
   @if (erro()) {
     <div class="aviso aviso--erro">{{ erro() }}</div>
   }

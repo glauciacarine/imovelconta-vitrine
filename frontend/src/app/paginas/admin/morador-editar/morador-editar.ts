@@ -246,7 +246,7 @@ export class MoradorEditar implements OnInit {
     const quando = dados.data_troca.split('-').reverse().join('/');
     const ok = await this.dialogo.confirmar(
       `Trocar ${pessoa.nome} do apartamento ${pessoa.apartamento_numero} para o ${novo}, a partir de ${quando}? ` +
-        `O apartamento ${pessoa.apartamento_numero} fica no histórico dela.`,
+        `O apartamento ${pessoa.apartamento_numero} fica no histórico da pessoa.`,
       { botao: 'Trocar de apartamento' },
     );
     if (!ok) return;
@@ -273,7 +273,7 @@ export class MoradorEditar implements OnInit {
   async gerarSenha(): Promise<void> {
     const morador = this.morador();
     if (!morador) return;
-    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${morador.nome}? A senha atual dela deixa de funcionar.`))) return;
+    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${morador.nome}? A senha atual deixa de funcionar e a pessoa sai de todos os aparelhos.`))) return;
 
     this.erro.set(null);
     this.pedidos.gerarSenhaProvisoria(morador.id).subscribe({

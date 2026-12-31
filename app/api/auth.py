@@ -8,7 +8,7 @@ from app.database import get_db
 from app.models import Apartamento, PedidoSenha, Usuario
 from app.estatisticas import registrar_entrada
 from app.regras import acesso_encerrado, apartamento_da_pessoa, pode_entrar
-from app.security import gerar_hash_senha, verificar_senha
+from app.security import gerar_hash_senha, marca_da_senha, verificar_senha
 
 router = APIRouter(prefix="/auth", tags=["Login"])
 
@@ -33,6 +33,7 @@ def entrar(dados: LoginEntrada, request: Request, db: Session = Depends(get_db))
         erro("Seu acesso foi encerrado depois da data de saída do apartamento.", 403)
 
     request.session["usuario_id"] = usuario.id
+    request.session["senha"] = marca_da_senha(usuario.senha_hash)  # muda se a senha for trocada
     numero = apartamento_da_pessoa(db, usuario.id)
     registrar_entrada(usuario, db.get(Apartamento, numero).numero if numero else None)
     return usuario
@@ -40,7 +41,7 @@ def entrar(dados: LoginEntrada, request: Request, db: Session = Depends(get_db))
 
 @router.post("/logout", response_model=Ok)
 def sair(request: Request):
-    request.session.pop("usuario_id", None)
+    request.session.clear()
     return Ok()
 
 
@@ -56,7 +57,7 @@ def trocar_senha(
     usuario: Usuario = Depends(usuario_logado),  # aceita quem está com senha provisória
     db: Session = Depends(get_db),
 ):
-    """A própria pessoa troca a senha. Precisa informar a senha atual."""
+    """A própria pessoa troca a senha (precisa da atual) e sai de todos os aparelhos, inclusive deste."""
     # Senha atual errada responde 400 (e não 401), para o Angular não encerrar a sessão
     if not verificar_senha(dados.senha_atual, usuario.senha_hash):
         erro("A senha atual está incorreta.")

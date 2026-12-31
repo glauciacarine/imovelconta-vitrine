@@ -83,25 +83,6 @@ def chave_texto(texto: str) -> str:
     return "".join(c for c in sem_acento if not unicodedata.combining(c)).casefold()
 
 
-def texto_ou_vazio(texto: str | None):
-    return chave_texto(texto) if texto and texto.strip() else None
-
-
-def ordenar(itens: list, chave, direcao: str, desempate) -> list:
-    """Ordena pela coluna escolhida.
-
-    - chave: função que devolve o valor da coluna (None = campo vazio)
-    - desempate: ordem usada entre valores iguais (sempre crescente)
-    Campos vazios ficam sempre no fim, em qualquer direção.
-    """
-    itens = sorted(itens, key=desempate)
-    com_valor = [i for i in itens if chave(i) is not None]
-    vazios = [i for i in itens if chave(i) is None]
-    # A ordenação do Python mantém a ordem anterior entre os empates
-    com_valor.sort(key=chave, reverse=direcao == "desc")
-    return com_valor + vazios
-
-
 # ---------- Apartamentos ----------
 
 def conferir_apartamento(
@@ -412,24 +393,6 @@ def ler_vencimento(texto: str | None) -> tuple[date | None, str | None]:
         return date.fromisoformat(texto), None
     except ValueError:
         return None, "Data de vencimento inválida."
-
-
-def repartir_centavos(total_centavos: int, pesos: list[float]) -> list[int]:
-    """Divide um valor em centavos proporcionalmente aos pesos.
-
-    Cada parte recebe a parte inteira de total × (peso ÷ soma dos pesos).
-    Os centavos que sobram do arredondamento vão, um para cada, para as partes
-    com a maior "sobra" (em caso de empate, para as primeiras da lista).
-    Assim a soma das partes é sempre igual ao total.
-    """
-    soma = sum(pesos)
-    exatos = [total_centavos * peso / soma for peso in pesos]
-    partes = [int(e) for e in exatos]
-    sobra = total_centavos - sum(partes)
-    ordem = sorted(range(len(pesos)), key=lambda i: exatos[i] - partes[i], reverse=True)
-    for i in ordem[:sobra]:
-        partes[i] += 1
-    return partes
 
 
 def arredondar_centavos(valor: float) -> int:

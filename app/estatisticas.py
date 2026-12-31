@@ -12,6 +12,7 @@ from sqlalchemy import Boolean, DateTime, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from app.config import DATABASE_URL
+from app.registro import anotar_erro
 
 
 class BaseEstatisticas(DeclarativeBase):
@@ -63,8 +64,8 @@ def registrar_entrada(usuario, apartamento: str | None) -> None:
             s.add(Entrada(usuario_id=usuario.id, nome=(usuario.nome or "")[:200], login=usuario.login,
                           apartamento=apartamento, administrador=bool(usuario.administrador)))
             s.commit()
-    except Exception:  # noqa: BLE001 - contar entradas nunca pode impedir o login
-        pass
+    except Exception as falha:  # noqa: BLE001 - contar entradas nunca pode impedir o login
+        anotar_erro("contar a entrada", falha)
 
 
 def resumo_entradas(hoje: date | None = None) -> dict:

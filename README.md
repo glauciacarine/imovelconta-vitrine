@@ -67,11 +67,12 @@ Mais telas em [docs/telas](docs/telas).
 | Decisão | Por quê |
 |---|---|
 | Dinheiro guardado em **centavos (inteiros)** | Sem erro de arredondamento de ponto flutuante. Cada regra de arredondamento está escrita e testada. |
-| **Cobrança sem centavos**, arredondada para baixo | Regra da administração. A água fica com a diferença, para a linha fechar com o total. |
+| **Cobrança exata**, com os centavos | Regra da administração. O valor cobrado é a soma das partes, sem arredondar o total. |
 | A cobrança leva o **nome do mês do aluguel** (pago adiantado, vence no dia 5); a água entra no mês seguinte | É como o negócio funciona: a cobrança de dezembro tem o aluguel de dezembro e a água de novembro. Mudar isso exigiu uma migração dos dados já lançados, com proteção contra rodar duas vezes. |
 | Cada cobrança **guarda o nome de quem morava** quando foi gerada | O histórico continua certo depois que a pessoa sai, e cada morador(a) só vê o que é seu (comparação sem acentos, por primeiro nome e sobrenome). |
 | **Aluguel com vigência** por mês | Reajustes registrados com antecedência; cada mês usa o valor que vale naquele mês. |
 | **Limite de espaço** nos PDFs da demonstração | Até 1 MB por arquivo e 20 MB no total (variáveis `PDF_MAXIMO_MB` e `ESPACO_PDFS_MB`), para uma demonstração pública não lotar o disco do servidor. |
+| Trocar a senha **encerra o acesso** em todos os aparelhos | O login guarda uma marca que muda junto com a senha, sem precisar de uma tabela de sessões. |
 | Permissões **conferidas no servidor** em toda rota | O front-end só esconde botões; quem decide é a API. PDFs ficam fora de pasta pública. |
 | **Acesso encerrado** no dia seguinte à saída | Mesmo com a sessão aberta, a pessoa é desconectada. |
 | Automação com **pessoa no circuito** | Os scripts baixam as contas nos sites das concessionárias, mas o login, o reCAPTCHA e o código por e-mail são sempre resolvidos por uma pessoa. Nada é contornado. |
@@ -100,7 +101,7 @@ flowchart LR
 
 ## Qualidade
 
-- **113 testes automatizados** no back-end (pytest) e testes do front-end (Angular), rodando no GitHub Actions a cada envio.
+- **Mais de 300 testes automatizados** no back-end (pytest) e testes do front-end (Angular), rodando no GitHub Actions a cada envio.
 - As regras de negócio ficam em `app/regras.py`, separadas das rotas, e cada uma tem teste com os exemplos combinados com a administração (por exemplo, um acerto de saída completo, com a luz pela regra de 3 e o saldo arredondado, dá exatamente R$ 887).
 - [Especificação do produto](docs/especificacao.docx): visão, requisitos funcionais e não funcionais, regras de negócio, casos de uso, rastreabilidade, riscos e o registro do que mudou durante a construção.
 - [CHANGELOG](CHANGELOG.md) com a evolução do sistema.

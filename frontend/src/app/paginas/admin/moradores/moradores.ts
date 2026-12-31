@@ -114,7 +114,7 @@ export class Moradores implements OnInit {
   // ---------- Pedidos de nova senha ----------
 
   async gerarSenha(pedido: PedidoDeSenha): Promise<void> {
-    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${pedido.nome}? A senha atual dela deixa de funcionar.`))) return;
+    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${pedido.nome}? A senha atual deixa de funcionar e a pessoa sai de todos os aparelhos.`))) return;
     this.erroPedidos.set(null);
     this.pedidos.gerarSenhaProvisoria(pedido.usuario_id).subscribe({
       next: ({ senha }) => {
@@ -126,7 +126,7 @@ export class Moradores implements OnInit {
   }
 
   async descartar(pedido: PedidoDeSenha): Promise<void> {
-    if (!(await this.dialogo.confirmar(`Descartar o pedido de ${pedido.nome}? A senha dela continua a mesma.`))) return;
+    if (!(await this.dialogo.confirmar(`Descartar o pedido de ${pedido.nome}? A senha continua a mesma.`))) return;
     this.pedidos.descartar(pedido).subscribe({
       error: (erro) => this.erroPedidos.set(mensagemDeErro(erro)),
     });

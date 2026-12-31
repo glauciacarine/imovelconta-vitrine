@@ -13,7 +13,7 @@ import { mensagemDeErro } from '../../core/erros';
   templateUrl: './login.html',
 })
 export class Login {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
 

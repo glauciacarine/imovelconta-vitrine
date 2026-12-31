@@ -1,4 +1,4 @@
-"""Cobranças geradas sozinhas no dia 28 e avisos por e-mail (e WhatsApp opcional)."""
+"""Cobranças geradas sozinhas no dia 26 e avisos por e-mail (e WhatsApp opcional)."""
 
 import io
 

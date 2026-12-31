@@ -40,11 +40,9 @@ export class TrocarSenha {
   );
 
   protected readonly erro = signal<string | null>(null);
-  protected readonly sucesso = signal(false);
   protected readonly enviando = signal(false);
 
   salvar(): void {
-    this.sucesso.set(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.erro.set(this.motivoDoFormularioInvalido());
@@ -52,21 +50,12 @@ export class TrocarSenha {
     }
 
     const { senha_atual, nova_senha } = this.form.getRawValue();
-    const eraProvisoria = this.auth.precisaTrocarSenha();
     this.erro.set(null);
     this.enviando.set(true);
 
     this.auth.trocarSenha(senha_atual, nova_senha).subscribe({
-      next: () => {
-        if (eraProvisoria) {
-          // Senha própria criada: libera o sistema
-          this.router.navigate(['/painel']);
-          return;
-        }
-        this.sucesso.set(true);
-        this.form.reset();
-        this.enviando.set(false);
-      },
+      // O acesso termina em todos os aparelhos: entra de novo com a senha nova
+      next: () => this.router.navigate(['/login']),
       error: (erro) => {
         this.erro.set(mensagemDeErro(erro));
         this.enviando.set(false);

@@ -11,7 +11,7 @@ export function mensagemDeErro(erro: unknown): string {
       return 'Confira os dados preenchidos.'; // validação automática do FastAPI/Pydantic
     }
     if (erro.status === 0) {
-      return 'Não foi possível falar com o servidor. Confira se o FastAPI está rodando.';
+      return 'Não foi possível falar com o servidor. Confira a sua internet e tente de novo em alguns minutos.';
     }
   }
   return 'Algo deu errado. Tente de novo.';

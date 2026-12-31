@@ -6,7 +6,7 @@ APAGA:
 - os acertos de saída (menos os das pessoas mantidas com --manter);
 - os avisos;
 - o histórico do aluguel ANTIGO (fica o aluguel que vale hoje e os reajustes futuros já marcados,
-  para as cobranças do dia 28 continuarem saindo com o aluguel);
+  para as cobranças do dia 26 continuarem saindo com o aluguel);
 - os moradores antigos (quem já saiu: data de saída até hoje), com os pedidos de senha deles,
   MENOS os indicados com --manter "APTO:Nome" (ficam em Moradores antigos, com o acerto de saída).
   Administradores nunca são apagados.
